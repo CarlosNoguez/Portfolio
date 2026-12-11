@@ -287,7 +287,7 @@ test.describe('home: contact', () => {
       await expect(contact).toHaveCount(1);
       await expect(contact.locator('a[href="mailto:carlosrnoguez@gmail.com"]')).toHaveCount(1);
       await expect(contact.locator('a[href="https://www.linkedin.com/in/carlos-noguez/"]')).toHaveCount(1);
-      await expect(contact.locator('a[href="https://github.com/BOBMAXIMUS"]')).toHaveCount(1);
+      await expect(contact.locator('a[href="https://github.com/CarlosNoguez"]')).toHaveCount(1);
       await expect(contact.locator('a[href="/Portfolio/Carlos_Noguez_Resume_2026.pdf"]')).toHaveCount(1);
       await expect(contact).toContainText('Córdoba, Argentina');
       // The portrait lives in the hero now.

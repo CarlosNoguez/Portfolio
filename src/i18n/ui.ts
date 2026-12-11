@@ -19,7 +19,7 @@ export const locales: Record<Lang, string> = {
 export const contact = {
   email: 'carlosrnoguez@gmail.com',
   linkedin: 'https://www.linkedin.com/in/carlos-noguez/',
-  github: 'https://github.com/BOBMAXIMUS',
+  github: 'https://github.com/CarlosNoguez',
   /** Path inside the site; pass through assetPath() before using as href. */
   cvFile: '/Carlos_Noguez_Resume_2026.pdf',
 } as const;

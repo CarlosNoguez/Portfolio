@@ -73,7 +73,7 @@ test.describe('site shell', () => {
     const footer = page.locator('footer');
     await expect(footer.locator('a[href="mailto:carlosrnoguez@gmail.com"]')).toHaveCount(1);
     await expect(footer.locator('a[href="https://www.linkedin.com/in/carlos-noguez/"]')).toHaveCount(1);
-    await expect(footer.locator('a[href="https://github.com/BOBMAXIMUS"]')).toHaveCount(1);
+    await expect(footer.locator('a[href="https://github.com/CarlosNoguez"]')).toHaveCount(1);
     await expect(footer.locator('a[href="/Portfolio/Carlos_Noguez_Resume_2026.pdf"]')).toHaveCount(1);
     const cv = await page.request.get('/Portfolio/Carlos_Noguez_Resume_2026.pdf');
     expect(cv.status()).toBe(200);

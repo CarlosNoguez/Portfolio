@@ -72,7 +72,7 @@ test.describe('seo', () => {
       expect(person.jobTitle).toMatch(/Software Engineer/);
       expect(person.url).toBe(`${SITE}/Portfolio/`);
       expect(person.sameAs).toEqual(
-        expect.arrayContaining(['https://www.linkedin.com/in/carlos-noguez/', 'https://github.com/BOBMAXIMUS']),
+        expect.arrayContaining(['https://www.linkedin.com/in/carlos-noguez/', 'https://github.com/CarlosNoguez']),
       );
       expect(person.address).toMatchObject({ '@type': 'PostalAddress', addressLocality: 'Córdoba', addressCountry: 'AR' });
     });
