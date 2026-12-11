@@ -1,0 +1,99 @@
+---
+import type { Lang } from '../i18n/ui';
+import { t } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const label = t(lang).darkThemeLabel;
+---
+
+<button
+  type="button"
+  class="theme-toggle"
+  data-theme-toggle
+  aria-pressed="false"
+>
+  <span class="sr-only">{label}</span>
+  <svg class="theme-toggle__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+    <circle cx="12" cy="12" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"></circle>
+    <path class="theme-toggle__half" d="M12 3.75a8.25 8.25 0 0 1 0 16.5z" fill="currentColor"></path>
+  </svg>
+</button>
+
+<style>
+  .theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  /* Without JS the toggle cannot work, so it is not shown. */
+  :global(html:not(.js)) .theme-toggle {
+    display: none;
+  }
+
+  .theme-toggle:hover {
+    color: var(--fg);
+  }
+
+  /* The filled half turns to the other side: the one bit of motion here
+     answers the click and shows which way the theme went. The rotation keys
+     off data-theme on <html>, which the bootstrap sets before first paint, so
+     a page that loads dark starts already turned (no spin on load).
+     aria-pressed is only for assistive tech. */
+  .theme-toggle__half {
+    transform-origin: 12px 12px;
+    transition: transform var(--dur-slow) var(--ease-switch);
+  }
+
+  :global(:root[data-theme='dark']) .theme-toggle__half {
+    transform: rotate(180deg);
+  }
+</style>
+
+<script>
+  const KEY = 'theme';
+
+  function current(): 'light' | 'dark' {
+    return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  }
+
+  function sync() {
+    const pressed = String(current() === 'dark');
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((b) => {
+      b.setAttribute('aria-pressed', pressed);
+    });
+  }
+
+  function setTheme(theme: 'light' | 'dark') {
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.style.colorScheme = theme;
+    try {
+      localStorage.setItem(KEY, theme);
+    } catch {
+      /* storage unavailable: the choice lasts for this page only */
+    }
+    sync();
+  }
+
+  // Delegated once; survives View Transition swaps.
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    if (!target?.closest('[data-theme-toggle]')) return;
+    setTheme(current() === 'dark' ? 'light' : 'dark');
+  });
+
+  document.addEventListener('astro:page-load', sync);
+  sync();
+</script>

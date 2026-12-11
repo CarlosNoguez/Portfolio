@@ -1,0 +1,90 @@
+---
+/*
+ * Contact. The email is the headline, set very large in the shell face and
+ * underlined like every link; LinkedIn, GitHub and the CV follow as quiet
+ * links. (The portrait lives in the hero.)
+ */
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+import { assetPath, contact } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+const [user, domain] = contact.email.split('@');
+---
+
+<section class="container section contact" id="contact" aria-labelledby="contact-heading">
+  <h2 class="section-title" id="contact-heading">{s.contactHeading}</h2>
+  <p class="contact__body">{s.contactBody}</p>
+
+  <p class="contact__email">
+    <a href={`mailto:${contact.email}`}>{user}<wbr />@{domain}</a>
+  </p>
+
+  <div class="contact__foot">
+    <ul class="contact__links" role="list">
+      <li><a href={contact.linkedin} rel="me">LinkedIn</a></li>
+      <li><a href={contact.github} rel="me">GitHub</a></li>
+      <li><a href={assetPath(contact.cvFile)} type="application/pdf">{s.downloadCv}</a></li>
+    </ul>
+    <p class="contact__location">{s.location}</p>
+  </div>
+</section>
+
+<style>
+  .contact {
+    padding-block-end: var(--space-l);
+  }
+
+  .contact__body {
+    margin-block-start: var(--space-s);
+    max-inline-size: var(--measure-narrow);
+    color: var(--muted);
+  }
+
+  .contact__email {
+    margin-block-start: clamp(1.75rem, 1rem + 3vw, 3rem);
+    font-weight: 600;
+    font-size: clamp(1.75rem, 0.5rem + 6.2vw, 6.25rem);
+    line-height: 1;
+    letter-spacing: -0.045em;
+  }
+
+  .contact__email a {
+    color: var(--fg);
+    text-decoration-thickness: 0.035em;
+    text-underline-offset: 0.12em;
+  }
+
+  .contact__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs) var(--space-l);
+    margin-block-start: var(--space-l);
+  }
+
+  .contact__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-m);
+    padding: 0;
+    list-style: none;
+    font-weight: 500;
+    font-size: var(--step-1);
+  }
+
+  .contact__links a {
+    display: inline-block;
+    padding-block: 0.35em;
+  }
+
+  .contact__location {
+    color: var(--muted);
+  }
+</style>

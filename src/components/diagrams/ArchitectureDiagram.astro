@@ -1,0 +1,251 @@
+---
+/**
+ * <ArchitectureDiagram project lang />
+ * A hand-drawn SVG architecture diagram with a caption. Two layouts ship in the
+ * markup (wide and narrow); a container query shows the one that fits, so
+ * labels never render below ~12px. Draws itself once when scrolled into view.
+ */
+import type { Lang } from '../../i18n/types';
+import EightDiagram from './EightDiagram.astro';
+import SeboxDiagram from './SeboxDiagram.astro';
+
+interface Props {
+  project: 'eight' | 'sebox';
+  lang: Lang;
+  /** Id prefix for the SVG title/desc; pass one if the same project and language appear twice on a page. */
+  id?: string;
+}
+
+const { project, lang, id } = Astro.props;
+
+const captions = {
+  eight: {
+    en: 'How Eight fits together. The dashed line marks a provider that can be replaced.',
+    es: 'Cómo encaja Eight. La línea punteada marca un proveedor reemplazable.',
+  },
+  sebox: {
+    en: 'How SeBox keeps the test account away from its own files and rules.',
+    es: 'Cómo SeBox mantiene la cuenta de prueba lejos de sus propios archivos y reglas.',
+  },
+} as const;
+
+const idBase = id ?? `arch-${project}-${lang}`;
+---
+
+<figure class="arch" data-project={project} lang={lang} data-arch>
+  <div class="arch-canvas">
+    {project === 'eight' ? <EightDiagram lang={lang} idBase={idBase} /> : <SeboxDiagram lang={lang} idBase={idBase} />}
+  </div>
+  <figcaption>{captions[project][lang]}</figcaption>
+</figure>
+
+<style is:global>
+  .arch {
+    container-type: inline-size;
+    margin: 0;
+    color: var(--ink);
+  }
+
+  /* Layout switch: the wide drawing needs ≥ 48rem to keep labels ≥ 12px. */
+  .arch-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .arch-svg--wide {
+    display: none;
+    max-width: 62rem;
+    margin-inline: auto;
+  }
+  .arch-svg--narrow {
+    max-width: 27rem;
+  }
+  @container (min-width: 48rem) {
+    .arch-svg--wide {
+      display: block;
+    }
+    .arch-svg--narrow {
+      display: none;
+    }
+  }
+
+  .arch figcaption {
+    margin-block-start: var(--space-s);
+    max-width: var(--measure-narrow);
+    color: var(--muted);
+    font-size: var(--step--1);
+    line-height: var(--leading-snug);
+  }
+
+  /* Type: sizes are SVG user units. */
+  .arch-svg text {
+    font-family: var(--font-body);
+    fill: var(--ink);
+  }
+  .arch-svg .arch-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-size: 18px;
+  }
+  .arch-svg .arch-sub {
+    font-size: 15px;
+    fill: var(--muted);
+  }
+  .arch-svg .arch-node--chip .arch-title {
+    font-family: var(--font-body);
+    font-weight: 560;
+    font-size: 15px;
+  }
+  .arch-svg .arch-node--chip .arch-sub {
+    font-size: 14px;
+  }
+  .arch-svg .arch-node--group > .arch-title,
+  .arch-svg .arch-node--band > .arch-title {
+    font-size: 19px;
+  }
+  .arch-svg .arch-label {
+    font-size: 14px;
+    fill: var(--ink);
+    paint-order: stroke;
+    stroke: var(--paper);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+  }
+
+  /* Narrow layout: nothing under 15 units, so labels stay ≥ 12.5px at a 320px viewport. */
+  .arch-svg--narrow .arch-label,
+  .arch-svg--narrow .arch-node--chip .arch-sub {
+    font-size: 15px;
+  }
+
+  /* Boxes. */
+  .arch-svg rect {
+    fill: var(--paper);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  .arch-svg .arch-node--chip rect {
+    fill: var(--paper);
+    stroke: var(--line);
+    stroke-width: 1.25;
+  }
+  .arch-svg .arch-node--group rect {
+    fill: none;
+    stroke: var(--accent-a);
+    stroke-width: 2;
+  }
+  .arch-svg .arch-node--key rect {
+    fill: color-mix(in srgb, var(--accent-b) 22%, var(--paper));
+    stroke: var(--accent-a);
+    stroke-width: 2;
+  }
+  .arch-svg .arch-node--band rect {
+    fill: color-mix(in srgb, var(--accent-a) 9%, var(--paper));
+    stroke: none;
+  }
+
+  /* Connectors. */
+  .arch-svg .arch-line {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .arch-svg .arch-mark {
+    fill: var(--ink);
+    stroke: none;
+  }
+  .arch-svg .arch-mark--bar {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  .arch-svg .arch-edge--accent .arch-line {
+    stroke: var(--accent-a);
+    stroke-width: 2;
+  }
+  .arch-svg .arch-edge--accent .arch-mark {
+    fill: var(--accent-a);
+  }
+  .arch-svg .arch-edge--dashed .arch-line {
+    stroke-dasharray: 6 5;
+  }
+
+  /*
+   * Draw-on-enter. Only figures the script has armed start hidden, so the
+   * diagram is complete without JavaScript or if the script never runs.
+   */
+  .arch[data-armed] .arch-node,
+  .arch[data-armed] .arch-mark,
+  .arch[data-armed] .arch-label {
+    opacity: 0;
+  }
+  .arch[data-armed] .arch-line {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+  .arch[data-armed] .arch-edge--dashed .arch-line {
+    stroke-dasharray: 6 5;
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+  .arch[data-armed].is-drawn .arch-node {
+    opacity: 1;
+    transition: opacity var(--dur-mid) var(--ease-out) var(--d, 0ms);
+  }
+  .arch[data-armed].is-drawn .arch-line {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition:
+      stroke-dashoffset 450ms var(--ease-in-out) var(--d, 0ms),
+      opacity 450ms var(--ease-out) var(--d, 0ms);
+  }
+  .arch[data-armed].is-drawn .arch-mark,
+  .arch[data-armed].is-drawn .arch-label {
+    opacity: 1;
+    transition: opacity var(--dur-fast) var(--ease-out) calc(var(--d, 0ms) + 300ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .arch[data-armed] * {
+      transition: none !important;
+    }
+  }
+</style>
+
+<script>
+  const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let observer: IntersectionObserver | undefined;
+
+  function init() {
+    observer?.disconnect();
+    const figures = document.querySelectorAll<HTMLElement>('figure[data-arch]:not(.is-drawn)');
+    if (!figures.length) return;
+    if (reduce() || !('IntersectionObserver' in window)) {
+      figures.forEach((f) => f.classList.add('is-drawn'));
+      return;
+    }
+    observer = new IntersectionObserver(
+      (entries, obs) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          entry.target.classList.add('is-drawn');
+          obs.unobserve(entry.target);
+        }
+      },
+      // Threshold 0 so even a figure taller than the viewport draws once its top is well in view.
+      { threshold: 0, rootMargin: '0px 0px -15% 0px' },
+    );
+    figures.forEach((f) => {
+      f.setAttribute('data-armed', '');
+      observer!.observe(f);
+    });
+  }
+
+  // Fires on the first load and after every View Transitions swap.
+  document.addEventListener('astro:page-load', init);
+  document.addEventListener('astro:before-swap', () => observer?.disconnect());
+</script>

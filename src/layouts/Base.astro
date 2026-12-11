@@ -1,0 +1,172 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import shellFont from '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2?url';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import type { Lang } from '../i18n/ui';
+import { altLangPath, assetPath, locales, otherLang, stripLangPath, localizedPath, t } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  title: string;
+  description: string;
+  /** Absolute URL or site path ('/og/home-en.png') of the 1200×630 social card. Defaults to the home card. */
+  ogImage?: string;
+  /** Alt text of the social card. */
+  ogImageAlt?: string;
+  /** Structured data (JSON-LD), rendered as one script per object. */
+  jsonLd?: Record<string, unknown>[];
+  /** This page in the other language. Defaults to the twin of the current URL. */
+  altPath?: string;
+  /** Footer variant: 'compact' shows only the copyright (used by the home). */
+  footer?: 'full' | 'compact';
+}
+
+const {
+  lang,
+  title,
+  description,
+  ogImage = `/og/home-${lang}.png`,
+  ogImageAlt = `Carlos Noguez, Software Engineer · Product & Forward Deployed`,
+  jsonLd = [],
+  altPath = altLangPath(Astro.url.pathname),
+  footer = 'full',
+} = Astro.props;
+const other = otherLang(lang);
+const strings = t(lang);
+
+const site = Astro.site ?? new URL('https://carlosnoguez.github.io');
+const canonical = new URL(Astro.url.pathname, site).href;
+const { path: neutralPath } = stripLangPath(Astro.url.pathname);
+const hrefFor = (l: Lang) => new URL(l === lang ? Astro.url.pathname : altPath, site).href;
+const xDefault = new URL(localizedPath('en', neutralPath), site).href;
+const ogImageUrl = new URL(/^https?:/.test(ogImage) ? ogImage : assetPath(ogImage), site).href;
+---
+
+<!doctype html>
+<html lang={lang} dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang={lang} href={hrefFor(lang)} />
+    <link rel="alternate" hreflang={other} href={hrefFor(other)} />
+    <link rel="alternate" hreflang="x-default" href={xDefault} />
+    <link rel="icon" href={assetPath('/favicon.svg')} type="image/svg+xml" />
+    <link rel="sitemap" href={assetPath('/sitemap-index.xml')} />
+    <meta name="theme-color" content="#F6F7F8" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)" />
+    {/* Only the shell face is preloaded; world faces load when a world renders. */}
+    <link rel="preload" href={shellFont} as="font" type="font/woff2" crossorigin />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Carlos Noguez" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={locales[lang]} />
+    <meta property="og:locale:alternate" content={locales[other]} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={ogImageUrl} />
+    <meta name="twitter:image:alt" content={ogImageAlt} />
+    {jsonLd.map((data) => <script type="application/ld+json" is:inline set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />)}
+
+    {/*
+      Theme bootstrap. Runs before first paint: stored choice, else the OS
+      preference. Re-applied around View Transition swaps because the new
+      document's <html> arrives without data-theme.
+    */}
+    <script is:inline>
+      (() => {
+        const resolve = () => {
+          let stored = null;
+          try {
+            stored = localStorage.getItem('theme');
+          } catch (e) {}
+          if (stored === 'dark' || stored === 'light') return stored;
+          return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        };
+        const apply = (doc) => {
+          const root = doc.documentElement;
+          const theme = resolve();
+          root.dataset.theme = theme;
+          root.style.colorScheme = theme;
+          root.classList.add('js');
+        };
+        apply(document);
+        if (!window.__themeBound) {
+          window.__themeBound = true;
+          document.addEventListener('astro:before-swap', (e) => apply(e.newDocument));
+          document.addEventListener('astro:after-swap', () => apply(document));
+        }
+      })();
+    </script>
+
+    <ClientRouter />
+    <script>
+      /*
+       * View Transition pairing. Project titles share a name across pages
+       * (`project-<slug>`: the home world heading, the case h1 and the
+       * "next case study" card), so a naive swap would morph every pair,
+       * including headings that are offscreen on either side. Only the
+       * project being opened morphs:
+       *   - to a case page: keep `project-<that slug>` (the clicked world or
+       *     card; its heading may sit just above the fold, which reads as
+       *     the title rising into place);
+       *   - back/forward to any other page: keep the current case's title,
+       *     only if it is on screen;
+       *   - a push to any other page (e.g. "Back to home"): nothing morphs.
+       * The other names are cleared on the old page before its snapshot
+       * (astro:before-preparation) and on the incoming document (before-swap).
+       */
+      let keep: string | null = null;
+      const named = (root: ParentNode) =>
+        [...root.querySelectorAll<HTMLElement>('[data-astro-transition-scope]')].filter((el) =>
+          getComputedStyle(el).viewTransitionName.startsWith('project-'),
+        );
+      const onScreen = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      };
+      document.addEventListener('astro:before-preparation', (e) => {
+        const slug = e.to.pathname.match(/\/work\/([^/]+)\/$/)?.[1];
+        const current = location.pathname.match(/\/work\/([^/]+)\/$/)?.[1];
+        keep = slug ? `project-${slug}` : e.navigationType === 'traverse' && current ? `project-${current}` : null;
+        for (const el of named(document)) {
+          const off = !slug && !onScreen(el);
+          if (getComputedStyle(el).viewTransitionName !== keep || off) el.style.viewTransitionName = 'none';
+        }
+      });
+      document.addEventListener('astro:before-swap', (e) => {
+        // The new document has no layout yet: match by the scope's CSS rule.
+        e.newDocument.querySelectorAll<HTMLElement>('[data-astro-transition-scope]').forEach((el) => {
+          const scope = el.dataset.astroTransitionScope!;
+          const rule = [...e.newDocument.querySelectorAll('style')]
+            .map((s) => s.textContent ?? '')
+            .find((css) => css.includes(scope));
+          const name = rule?.match(new RegExp(`${scope}[^}]*view-transition-name:\\s*([\\w-]+)`))?.[1];
+          if (name?.startsWith('project-') && name !== keep) el.style.viewTransitionName = 'none';
+        });
+      });
+    </script>
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{strings.skipToContent}</a>
+    <Header lang={lang} altPath={altPath} />
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <Footer lang={lang} variant={footer} />
+  </body>
+</html>

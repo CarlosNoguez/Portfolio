@@ -1,0 +1,43 @@
+---
+import type { Lang } from '../i18n/ui';
+import { altLangPath, otherLang, t } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  /** Path of this page in the other language. Defaults to the current URL's twin. */
+  altPath?: string;
+}
+
+const { lang, altPath = altLangPath(Astro.url.pathname) } = Astro.props;
+const other = otherLang(lang);
+const strings = t(lang);
+---
+
+<nav class="lang-switch" aria-label={strings.languageNavLabel}>
+  <a href={altPath} hreflang={other} lang={other}>{strings.otherLanguageName}</a>
+</nav>
+
+<style>
+  /* A quiet text link next to the CV pill: grey, ink on hover, 44px target. */
+  .lang-switch a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--muted);
+    font-size: var(--step--1);
+    font-weight: 500;
+    letter-spacing: var(--tracking-ui);
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.3em;
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .lang-switch a:hover {
+    color: var(--fg);
+    text-decoration-color: currentColor;
+  }
+</style>

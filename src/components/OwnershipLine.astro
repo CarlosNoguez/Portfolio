@@ -1,0 +1,459 @@
+---
+/*
+ * The ownership line: Problem → Product → Architecture → Backend → Client →
+ * Security → Release. The site's one memorable element.
+ *
+ * mode="hero"  — the home hero. Seven nodes on an equal seven-column grid
+ *                (identical spacing at every width), the first and last
+ *                filled. Always horizontal: on narrow containers the labels
+ *                alternate below/above the rail. Drawn once on first load
+ *                (the animation lives in Hero.astro).
+ * mode="index" — case-study pages (Task 7): a vertical section index. Stages
+ *                in `active` are the ones the project touched (filled nodes);
+ *                `links` turns a stage into a link to a section id; the link
+ *                whose section is on screen gets aria-current="location".
+ */
+import type { Lang, OwnershipStage } from '../i18n/types';
+import { home } from '../i18n/home';
+
+interface Props {
+  lang: Lang;
+  mode?: 'hero' | 'index';
+  /** Stages this project touched. Defaults to all seven. */
+  active?: OwnershipStage[];
+  /** index mode: stage → href (usually '#section-id'). */
+  links?: Partial<Record<OwnershipStage, string>>;
+  /** index mode: stage → text of the destination heading (sr-only suffix on the link). */
+  targets?: Partial<Record<OwnershipStage, string>>;
+  class?: string;
+}
+
+const STAGES: OwnershipStage[] = ['problem', 'product', 'architecture', 'backend', 'client', 'security', 'release'];
+
+const { lang, mode = 'hero', active = STAGES, links = {}, targets = {}, class: className } = Astro.props;
+const labels = home[lang].ownershipLabels;
+
+// Where each node sits along the rail (0 → 1), so a drawing animation can
+// reveal each node as the rail reaches it. The rail runs from the first
+// node's centre to the last, so the nodes are evenly spaced along it.
+const last = STAGES.length - 1;
+
+// The hero list is labelled; in index mode the page's <nav> carries the
+// one label, so the list adds none.
+const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué me hago cargo, de punta a punta' }[lang] : undefined;
+---
+
+<div class:list={['own', `own--${mode}`, className]} data-ownership={mode}>
+  <ol class="own__list" aria-label={listLabel}>
+    {
+      STAGES.map((stage, i) => {
+        const on = active.includes(stage);
+        const href = mode === 'index' ? links[stage] : undefined;
+        return (
+          <li
+            class="own__stage"
+            data-stage={stage}
+            data-on={on ? '' : undefined}
+            style={`--i: ${i}; --t: ${+(i / last).toFixed(4)}`}
+          >
+            <span class="own__node" aria-hidden="true" />
+            {href ? (
+              <a class="own__label" href={href}>
+                {
+                  targets[stage] ? (
+                    <>
+                      {/* The visible stage name, plus the destination heading for
+                          screen readers (one name: "Security: Security, privacy…"). */}
+                      <span aria-hidden="true">{labels[stage]}</span>
+                      <span class="sr-only">{`${labels[stage]}: ${targets[stage]}`}</span>
+                    </>
+                  ) : (
+                    labels[stage]
+                  )
+                }
+              </a>
+            ) : (
+              <span class="own__label">{labels[stage]}</span>
+            )}
+          </li>
+        );
+      })
+    }
+  </ol>
+</div>
+
+<style>
+  .own {
+    --node: 1rem; /* node diameter */
+    --line: var(--stroke); /* rail thickness */
+    --row: 2.4rem; /* row height in the vertical layout */
+    container-type: inline-size;
+  }
+
+  .own__list {
+    position: relative;
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The rail: one continuous line from the first node's centre to the last.
+     Vertical by default (narrow containers, index mode). */
+  .own__list::before {
+    content: '';
+    position: absolute;
+    inset-block: calc(var(--row) / 2);
+    inset-inline-start: calc(var(--node) / 2 - var(--line) / 2);
+    inline-size: var(--line);
+    background: var(--accent);
+    transform-origin: top center;
+  }
+
+  .own__stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    block-size: var(--row);
+    min-inline-size: 0;
+  }
+
+  /* Node: a ring with the accent stroke, filled when the stage is owned. */
+  .own__node {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    inline-size: var(--node);
+    block-size: var(--node);
+    border: var(--line) solid var(--accent);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+
+  .own__stage[data-on] .own__node {
+    background: var(--accent);
+  }
+
+  .own__label {
+    font-weight: 600;
+    font-size: var(--step-0);
+    line-height: 1.1;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .own__stage:not([data-on]) .own__label {
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  /* ---------- Hero: seven equal columns, always horizontal ----------
+     Each node is centred in its column, so the spacing between every pair
+     of nodes is identical; the rail runs from the first centre (1/14 of the
+     width) to the last. Labels sit under their node; on narrow containers
+     the even ones move above the rail so neighbours never collide. */
+  .own--hero {
+    --node: 15px;
+    --line: var(--stroke);
+    --gap: 0.875rem; /* node ↔ label */
+    --above: 0px; /* room reserved above the rail for raised labels */
+  }
+
+  .own--hero .own__list {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .own--hero .own__list::before {
+    inset-block: calc(var(--above) + var(--node) / 2 - var(--line) / 2) auto;
+    inset-inline: calc(100% / 14);
+    inline-size: auto;
+    block-size: var(--line);
+    background: var(--fg);
+    transform-origin: left center;
+  }
+
+  /* Flex column with centred items: a label wider than its column overflows
+     both sides equally, so it stays centred on its node. */
+  .own--hero .own__stage {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--gap);
+    block-size: auto;
+    padding-block-start: var(--above);
+    text-align: center;
+  }
+
+  .own--hero .own__stage .own__node {
+    inline-size: var(--node);
+    block-size: var(--node);
+    border-color: var(--fg);
+    background: var(--bg);
+  }
+
+  .own--hero .own__stage:first-child .own__node,
+  .own--hero .own__stage:last-child .own__node {
+    background: var(--fg);
+  }
+
+  .own--hero .own__label {
+    flex: none;
+    font-size: var(--step-0);
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1.2;
+    color: var(--fg);
+  }
+
+  /* (Container queries style the container's descendants, so the narrow
+     variables go on the list, not on .own itself.) */
+  @container (max-width: 39.99rem) {
+    .own--hero .own__list {
+      --gap: 0.625rem;
+      --label: 15px; /* one line of the small label */
+      --above: calc(var(--label) + var(--gap));
+    }
+
+    .own--hero .own__label {
+      font-size: 12.5px;
+      line-height: var(--label);
+    }
+
+    .own--hero .own__stage:nth-child(even) {
+      padding-block-start: 0;
+    }
+
+    .own--hero .own__stage:nth-child(even) .own__label {
+      order: -1;
+    }
+
+    /* Keep every row the same height so the list does not jump. */
+    .own--hero .own__stage:nth-child(even)::after {
+      content: '';
+      block-size: var(--label);
+    }
+  }
+
+  /* ---------- Index (case studies) ----------
+     Drawn like the hero line: an ink rail with ring nodes on an equal step.
+     From 56rem it is a vertical rail (the page makes it sticky); below that
+     a compact horizontal bar on equal columns that scrolls inside itself.
+     The current section fills its node and sets its label in ink, bolder
+     and underlined (a cue that doesn't rely on colour). */
+  .own--index {
+    --row: 2.75rem;
+    --node: 11px;
+  }
+
+  .own--index .own__list::before {
+    background: var(--fg);
+  }
+
+  .own--index .own__stage .own__node {
+    border-color: var(--fg);
+    background: var(--bg);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      scale var(--dur-fast) var(--ease-out);
+  }
+
+  .own--index .own__stage:not([data-on]) .own__node {
+    border-color: var(--rule);
+  }
+
+  .own--index .own__label {
+    font-size: var(--step--1);
+    font-weight: 450;
+    letter-spacing: -0.005em;
+    color: var(--muted);
+  }
+
+  .own--index a.own__label {
+    padding-block: 0.5rem;
+    text-decoration: none;
+    text-underline-offset: 0.3em;
+    text-decoration-thickness: 1.5px;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .own--index a.own__label:hover {
+    color: var(--fg);
+    text-decoration-line: underline;
+    text-decoration-color: var(--rule);
+  }
+
+  .own--index a.own__label[aria-current] {
+    color: var(--fg);
+    font-weight: 600;
+    text-decoration-line: underline;
+    text-decoration-color: currentColor;
+  }
+
+  .own--index .own__stage:has([aria-current]) .own__node {
+    background: var(--fg);
+    scale: 1.25;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .own--index .own__node,
+    .own--index a.own__label {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 55.99rem) {
+    .own--index {
+      --node: 9px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+
+    .own--index::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* More stages past the inline end: fade the edge (set by the script
+       while the bar overflows and is not scrolled to its end). */
+    .own--index[data-more] {
+      -webkit-mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+      mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+    }
+
+    /* Equal columns (each as wide as the widest label), nodes centred on
+       a rail from the first centre to the last: the hero's geometry. */
+    .own--index .own__list {
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      inline-size: max-content;
+      min-inline-size: 100%;
+      padding-block: var(--space-xs) var(--space-2xs);
+    }
+
+    .own--index .own__list::before {
+      inset-block: calc(var(--space-xs) + var(--node) / 2 - var(--line) / 2) auto;
+      inset-inline: calc(100% / 14);
+      inline-size: auto;
+      block-size: var(--line);
+    }
+
+    .own--index .own__stage {
+      flex-direction: column;
+      align-items: center;
+      gap: 0.125rem;
+      block-size: auto;
+      padding-inline: var(--space-xs);
+    }
+
+    .own--index .own__label {
+      font-size: 13px;
+    }
+
+    .own--index a.own__label {
+      padding-block: 0.25rem 0.125rem;
+    }
+  }
+</style>
+
+<script>
+  /*
+   * index mode: aria-current="location" on the link of the section being
+   * read. The current section is the last linked heading whose top is above
+   * a reading line at 35% of the viewport (document order, so unlinked
+   * sections keep the previous highlight: no flicker between sections).
+   * An IntersectionObserver whose root ends at that line triggers the
+   * recompute exactly when a heading crosses it. A clicked link wins while
+   * its heading is on screen (the last sections may never reach the line).
+   */
+  /** A malformed escape (a stray '%') must not break the index. */
+  const decodeHash = (hash: string) => {
+    try {
+      return decodeURIComponent(hash.slice(1));
+    } catch {
+      return hash.slice(1);
+    }
+  };
+
+  function initIndex() {
+    document.querySelectorAll<HTMLElement>('[data-ownership="index"]').forEach((nav) => {
+      const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
+      const targets = links
+        .map((a) => ({ a, el: document.getElementById(decodeHash(a.hash)) }))
+        .filter((x): x is { a: HTMLAnchorElement; el: HTMLElement } => !!x.el)
+        .sort((x, y) => (x.el.compareDocumentPosition(y.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      if (!targets.length) return;
+      const LINE = 0.35;
+      let pinned: (typeof targets)[number] | null = null;
+
+      const setCurrent = (a: HTMLAnchorElement | null) => {
+        if (a?.hasAttribute('aria-current')) return;
+        links.forEach((l) => l.removeAttribute('aria-current'));
+        if (!a) return;
+        a.setAttribute('aria-current', 'location');
+        // Horizontal bar (mobile): bring the current stage into view
+        // without moving the page.
+        if (nav.scrollWidth > nav.clientWidth) {
+          const li = a.closest('li')!;
+          nav.scrollTo({ left: li.offsetLeft - nav.clientWidth / 2 + li.offsetWidth / 2 });
+        }
+      };
+
+      const compute = () => {
+        if (pinned) {
+          const r = pinned.el.getBoundingClientRect();
+          if (r.bottom > 0 && r.top < innerHeight) return setCurrent(pinned.a);
+          pinned = null;
+        }
+        const line = innerHeight * LINE;
+        let current: (typeof targets)[number] | undefined;
+        for (const t of targets) if (t.el.getBoundingClientRect().top <= line) current = t;
+        setCurrent(current?.a ?? null);
+      };
+
+      links.forEach((a) =>
+        a.addEventListener('click', () => {
+          pinned = targets.find((t) => t.a === a) ?? null;
+          // after the browser (or the router) has scrolled
+          requestAnimationFrame(() => requestAnimationFrame(compute));
+        }),
+      );
+      // A real scroll gesture releases the pin.
+      const release = () => {
+        pinned = null;
+      };
+      addEventListener('wheel', release, { passive: true });
+      addEventListener('touchmove', release, { passive: true });
+
+      // A deep link (#section) wins on load, like a click would.
+      if (location.hash) {
+        const hit = targets.find((t) => t.a.hash === location.hash || t.el.id === decodeHash(location.hash));
+        if (hit) pinned = hit;
+      }
+
+      // Fade the inline end while more stages are hidden past it.
+      const fade = () => {
+        const more = nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 4;
+        nav.toggleAttribute('data-more', more);
+      };
+      nav.addEventListener('scroll', fade, { passive: true });
+      const ro = new ResizeObserver(fade);
+      ro.observe(nav);
+
+      const io = new IntersectionObserver(compute, { rootMargin: `0px 0px -${(1 - LINE) * 100}% 0px` });
+      targets.forEach((t) => io.observe(t.el));
+      compute();
+      fade();
+      document.addEventListener(
+        'astro:before-swap',
+        () => {
+          io.disconnect();
+          ro.disconnect();
+          removeEventListener('wheel', release);
+          removeEventListener('touchmove', release);
+        },
+        { once: true },
+      );
+    });
+  }
+  document.addEventListener('astro:page-load', initIndex);
+</script>

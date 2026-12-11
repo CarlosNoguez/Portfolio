@@ -1,0 +1,361 @@
+---
+/*
+ * Home hero (direction A): the name set huge in Instrument Sans, the
+ * positioning line, the statement, location and email, a grayscale portrait
+ * that fades into the page, and the ownership line.
+ *
+ * The one orchestrated motion moment: on the first load of the home in a
+ * document, the ownership rail draws left to right and each node pops in as
+ * the rail reaches it (≈1.9 s). Nothing else in the hero moves.
+ *
+ * How "once" works: the animation is plain CSS, gated on
+ * `html.js:not([data-hero-seen])`. The inline script below records in
+ * `window.__heroPlayed` that this document has shown the intro, and marks
+ * every later View Transition swap with data-hero-seen, so coming back to the
+ * home inside the same page load does not replay it. A full reload is a new
+ * page load and plays it again. Without JS (no html.js) and under
+ * prefers-reduced-motion the final state renders directly.
+ */
+import { Image } from 'astro:assets';
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+import { contact } from '../../i18n/ui';
+import OwnershipLine from '../OwnershipLine.astro';
+import portrait from '../../assets/carlos-cutout.png';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+const [first, ...rest] = s.heroName.split(' ');
+const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[lang];
+---
+
+<section class="hero container" data-hero aria-labelledby="hero-name">
+  <div class="hero__grid">
+    <h1 id="hero-name" class="hero__name" data-hero-name>
+      <span>{first}</span> <span>{rest.join(' ')}</span>
+    </h1>
+
+    <div class="hero__role">
+      <p class="hero__position">
+        <span>{s.heroRole}</span><span class="sr-only">, </span>
+        <span class="hero__focus">{s.heroFocus}</span>
+      </p>
+      <div class="hero__copy">
+        <p class="hero__statement">{s.heroStatement}</p>
+        <p class="hero__specialty">{s.heroSpecialty}</p>
+      </div>
+      <div class="hero__contact">
+        <p class="hero__location">{s.location}</p>
+        <a class="hero__cta" href={`mailto:${contact.email}`}>
+          {contact.email}
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
+        </a>
+      </div>
+    </div>
+
+    <figure class="hero__portrait">
+      <Image
+        src={portrait}
+        alt={alt}
+        widths={[240, 340, 680]}
+        sizes="(min-width: 48rem) 340px, 120px"
+        loading="eager"
+        decoding="async"
+      />
+    </figure>
+  </div>
+
+  <div class="hero__rail">
+    <p class="hero__rail-intro">{s.ownershipIntro}</p>
+    <OwnershipLine lang={lang} mode="hero" />
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.documentElement;
+    if (window.__heroPlayed) root.dataset.heroSeen = '';
+    window.__heroPlayed = true;
+    if (!window.__heroSwapBound) {
+      window.__heroSwapBound = true;
+      document.addEventListener('astro:before-swap', (e) => {
+        if (window.__heroPlayed) e.newDocument.documentElement.dataset.heroSeen = '';
+      });
+    }
+  })();
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    padding-block: clamp(1.5rem, 0.5rem + 3vw, 2.75rem) var(--space-2xl);
+  }
+
+  /* Name and portrait on the first row; the positioning, statement and
+     contact run under both, so the ownership line stays in the first view. */
+  .hero__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(15rem, 10rem + 12vw, 21.25rem);
+    grid-template-areas:
+      'name portrait'
+      'role role';
+    column-gap: var(--space-xl);
+    align-items: end;
+  }
+
+  .hero__name {
+    grid-area: name;
+  }
+
+  .hero__portrait {
+    grid-area: portrait;
+  }
+
+  .hero__role {
+    grid-area: role;
+  }
+
+  /* The name: the page's one big typographic gesture. */
+  .hero__name {
+    font-size: var(--display-1);
+    font-weight: 600;
+    line-height: var(--leading-name);
+    letter-spacing: var(--tracking-name);
+    margin-inline-start: -0.05em;
+    text-wrap: nowrap;
+  }
+
+  .hero__name span {
+    display: block;
+  }
+
+  .hero__role {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-m) clamp(2rem, 4vw, 3.5rem);
+    margin-block-start: clamp(1.75rem, 1rem + 2vw, 2.25rem);
+  }
+
+  .hero__contact {
+    grid-column: 2;
+  }
+
+  /* Wide: position · statement · contact, three columns on one band. */
+  @media (min-width: 64rem) {
+    .hero__role {
+      grid-template-columns: auto minmax(0, 46ch) auto;
+      justify-content: space-between;
+    }
+
+    .hero__contact {
+      grid-column: 3;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-start;
+      margin: 0;
+      text-align: end;
+    }
+  }
+
+  .hero__position {
+    font-size: clamp(1.1875rem, 1rem + 0.6vw, 1.375rem);
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: var(--tracking-ui);
+  }
+
+  .hero__position > span:not(.sr-only) {
+    display: block;
+  }
+
+  .hero__focus {
+    color: var(--muted);
+    font-weight: 400;
+  }
+
+  .hero__statement {
+    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.1875rem);
+    line-height: 1.5;
+    max-inline-size: var(--measure-narrow);
+  }
+
+  .hero__specialty {
+    margin-block-start: var(--space-2xs);
+    max-inline-size: var(--measure-narrow);
+    color: var(--muted);
+  }
+
+  .hero__contact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-m);
+  }
+
+  .hero__location {
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  /* The spike's .cta: an ink pill whose arrow nudges forward on hover. */
+  .hero__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: 2.75rem;
+    padding: 0.625rem 1.375rem;
+    border-radius: var(--radius-pill);
+    background: var(--fg);
+    color: var(--bg);
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: var(--tracking-ui);
+    text-decoration: none;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .hero__cta svg {
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    transition: translate var(--dur-fast) var(--ease-out);
+  }
+
+  .hero__cta:hover {
+    background: color-mix(in srgb, var(--fg) 82%, var(--bg));
+  }
+
+  .hero__cta:hover svg {
+    translate: 3px 0;
+  }
+
+  .hero__cta:focus-visible {
+    border-radius: var(--radius-pill);
+  }
+
+  /* Portrait: grayscale cut-out, fading into the page at the bottom. */
+  .hero__portrait {
+    align-self: start;
+    margin-block-start: 0.5rem;
+  }
+
+  .hero__portrait img {
+    inline-size: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.04);
+    /* Fades at the bottom and softly at both sides (the two masks intersect),
+       so the cut-out melts into the page in both themes. */
+    -webkit-mask-image:
+      linear-gradient(#000 68%, transparent),
+      linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(#000 68%, transparent),
+      linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    mask-composite: intersect;
+  }
+
+  :global(:root[data-theme='dark']) .hero__portrait img {
+    filter: grayscale(1) brightness(0.88) contrast(1.05);
+  }
+
+  .hero__rail {
+    margin-block-start: clamp(3.5rem, 2rem + 4vw, 4.5rem);
+  }
+
+  .hero__rail-intro {
+    margin-block-end: var(--space-m);
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  /* ---------- Narrow: portrait top-right, name under it ---------- */
+  @media (max-width: 47.99rem) {
+    .hero__grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'name'
+        'role';
+      gap: 0;
+    }
+
+    .hero__contact {
+      grid-column: 1;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .hero__portrait {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: calc(var(--gutter) - 0.5rem);
+      inline-size: clamp(6.5rem, 30vw, 8rem);
+      margin: 0;
+    }
+
+    .hero__name {
+      padding-block-start: clamp(6.5rem, 30vw, 8rem);
+    }
+
+    .hero__name {
+      font-size: clamp(3.5rem, 19vw, 6rem);
+      line-height: 0.88;
+    }
+
+    .hero__role {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-s);
+      margin-block-start: var(--space-m);
+    }
+  }
+
+  /* ---------- The orchestrated load ---------- */
+  @keyframes own-draw {
+    from {
+      scale: 0 1;
+    }
+  }
+
+  @keyframes own-pop {
+    from {
+      scale: 0;
+    }
+  }
+
+  @keyframes own-label {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.js:not([data-hero-seen])) .hero {
+      --lead-ms: 300ms;
+      --draw-ms: 1600ms;
+    }
+
+    :global(html.js:not([data-hero-seen])) .hero :global(.own__list)::before {
+      animation: own-draw var(--draw-ms) var(--ease-in-out) var(--lead-ms) both;
+    }
+
+    /* Each node pops as the rail reaches it (--t: its place on the rail). */
+    :global(html.js:not([data-hero-seen])) .hero :global(.own__node) {
+      animation: own-pop 450ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+      animation-delay: calc(var(--lead-ms) + var(--t) * var(--draw-ms) * 0.85);
+    }
+
+    :global(html.js:not([data-hero-seen])) .hero :global(.own__label) {
+      animation: own-label 600ms var(--ease-out) both;
+      animation-delay: calc(var(--lead-ms) + 120ms + var(--t) * var(--draw-ms) * 0.85);
+    }
+  }
+</style>

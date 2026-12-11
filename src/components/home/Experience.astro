@@ -1,0 +1,346 @@
+---
+/*
+ * Experience, newest first, as the spike's ruled list: company, role and
+ * dates on one line, an ink rule on top and hairlines between rows. Every
+ * row is a <details>, so it opens with click, Enter or Space, and works
+ * without JS. Opening animates the height where the browser supports
+ * interpolate-size; elsewhere it opens instantly.
+ */
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+import { locales } from '../../i18n/ui';
+import { experience } from '../../data/experience';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+const items = experience[lang];
+
+const fmt = new Intl.DateTimeFormat(locales[lang].replace('_', '-'), {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const month = (ym: string) => {
+  const [y, m] = ym.split('-').map(Number);
+  return fmt.format(new Date(Date.UTC(y, m - 1, 1)));
+};
+const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
+---
+
+<section class="container section xp" id="experience" aria-labelledby="xp-heading">
+  <h2 class="section-title" id="xp-heading">{s.experienceHeading}</h2>
+
+  <ol class="xp__list" role="list">
+    {
+      items.map((item) => (
+        <li class="xp__item" data-kind={item.kind}>
+          <details class="xp__row">
+            <summary class="xp__summary">
+              <span class="xp__who">
+                <span class="xp__company">{item.company}</span>
+                <span class="xp__role">{item.role}</span>
+              </span>
+              <span class="xp__when">
+                {item.start ? (
+                  <>
+                    <time datetime={item.start}>{month(item.start)}</time>
+                    {' – '}
+                    {item.end ? <time datetime={item.end}>{month(item.end)}</time> : <span>{present}</span>}
+                  </>
+                ) : (
+                  <span>{s.freelanceLabel}</span>
+                )}
+              </span>
+              <span class="xp__toggle" aria-hidden="true" />
+            </summary>
+
+            <div class="xp__body">
+              <p class="xp__where">
+                {item.location}, {item.mode.toLowerCase()}
+              </p>
+              <p class="xp__summary-text">{item.summary}</p>
+
+              {item.highlights.length > 0 && (
+                <ul class="xp__highlights">
+                  {item.highlights.map((h) => (
+                    <li>{h}</li>
+                  ))}
+                </ul>
+              )}
+
+              {item.projects && (
+                <ul class="xp__projects" role="list">
+                  {item.projects.map((p) => (
+                    <li class="xp__project">
+                      <h3 class="xp__project-name">
+                        {p.name}{' '}
+                        <span class="xp__project-when">
+                          <time datetime={p.start}>{month(p.start)}</time>
+                          {' – '}
+                          {p.end ? <time datetime={p.end}>{month(p.end)}</time> : present}
+                        </span>
+                      </h3>
+                      <ul class="xp__highlights">
+                        {p.highlights.map((h) => (
+                          <li>{h}</li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <p class="xp__stack">
+                <span class="xp__stack-label">{s.stackHeading}:</span> {item.stack.join(', ')}
+              </p>
+            </div>
+          </details>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<style>
+  .xp__list {
+    margin: clamp(2rem, 1.5rem + 2vw, 2.5rem) 0 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: var(--hairline) solid var(--fg);
+  }
+
+  .xp__item {
+    border-block-end: var(--hairline) solid var(--rule);
+  }
+
+  /* ---------- Summary row ---------- */
+  .xp__summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'company toggle'
+      'role toggle'
+      'when toggle';
+    align-items: center;
+    column-gap: var(--space-s);
+    padding-block: 1.375rem;
+    list-style: none;
+    cursor: pointer;
+    border-radius: var(--radius-s);
+  }
+
+  .xp__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .xp__summary:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .xp__who {
+    display: contents;
+  }
+
+  .xp__company {
+    grid-area: company;
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-color: transparent;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .xp__role {
+    grid-area: role;
+    margin-block-start: var(--space-3xs);
+    font-size: clamp(1rem, 0.95rem + 0.2vw, 1.125rem);
+  }
+
+  .xp__when {
+    grid-area: when;
+    margin-block-start: var(--space-3xs);
+    color: var(--muted);
+    font-size: var(--step--1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Plus that turns into a minus when the row is open. */
+  .xp__toggle {
+    grid-area: toggle;
+    position: relative;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border: var(--hairline) solid var(--rule);
+    border-radius: 50%;
+    color: var(--fg);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+
+  .xp__toggle::before,
+  .xp__toggle::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 0.75rem;
+    block-size: var(--stroke);
+    margin: calc(var(--stroke) / -2) 0 0 -0.375rem;
+    background: currentColor;
+    transition: rotate var(--dur-mid) var(--ease-out);
+  }
+
+  .xp__toggle::after {
+    rotate: 90deg;
+  }
+
+  .xp__row[open] .xp__toggle::after {
+    rotate: 0deg;
+  }
+
+  /* Hover cue: the company underlines and the toggle fills with ink. */
+  .xp__summary:hover .xp__company {
+    text-decoration-color: currentColor;
+  }
+
+  .xp__summary:hover .xp__toggle,
+  .xp__row[open] .xp__toggle {
+    border-color: var(--fg);
+  }
+
+  .xp__summary:hover .xp__toggle {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  /* ---------- Expanded content ---------- */
+  .xp__body {
+    padding-block-end: var(--space-l);
+    max-inline-size: var(--measure);
+  }
+
+  .xp__where {
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+
+  .xp__summary-text {
+    margin-block-start: var(--space-2xs);
+  }
+
+  .xp__highlights {
+    margin-block-start: var(--space-xs);
+    padding-inline-start: 1.1em;
+  }
+
+  .xp__highlights li + li {
+    margin-block-start: 0.35em;
+  }
+
+  .xp__highlights li::marker {
+    color: var(--muted);
+  }
+
+  .xp__projects {
+    display: grid;
+    gap: var(--space-m);
+    margin-block-start: var(--space-m);
+    padding: 0 0 0 var(--space-s);
+    list-style: none;
+    border-inline-start: var(--stroke) solid var(--rule);
+  }
+
+  .xp__project-name {
+    font-size: var(--step-1);
+    font-weight: 600;
+  }
+
+  .xp__project-when {
+    margin-inline-start: var(--space-3xs);
+    font-size: var(--step--1);
+    font-weight: 400;
+    letter-spacing: normal;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .xp__project .xp__highlights {
+    margin-block-start: var(--space-2xs);
+  }
+
+  .xp__stack {
+    margin-block-start: var(--space-m);
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  .xp__stack-label {
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  /* Smooth height where supported; instant elsewhere. Reduced motion is
+     zeroed by the global rule. */
+  @supports (interpolate-size: allow-keywords) {
+    .xp__row {
+      interpolate-size: allow-keywords;
+    }
+
+    .xp__row::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size var(--dur-mid) var(--ease-out),
+        content-visibility var(--dur-mid) allow-discrete;
+    }
+
+    .xp__row[open]::details-content {
+      block-size: auto;
+    }
+  }
+
+  /* ---------- Wide: company · role · dates on one line ---------- */
+  @media (min-width: 48rem) {
+    .xp {
+      --col-company: 1.1fr;
+      --col-role: 1.3fr;
+      --col-when: 1fr;
+    }
+
+    .xp__summary {
+      grid-template-columns: var(--col-company) var(--col-role) var(--col-when) auto;
+      grid-template-areas: 'company role when toggle';
+      align-items: baseline;
+      column-gap: var(--space-m);
+      padding-block: 1.75rem;
+    }
+
+    .xp__role,
+    .xp__when {
+      margin: 0;
+    }
+
+    .xp__when {
+      text-align: end;
+      font-size: var(--step-0);
+    }
+
+    .xp__toggle {
+      align-self: center;
+    }
+
+    /* The details hang under the role column. */
+    .xp__body {
+      margin-inline-start: calc((100% - 2rem - 3 * var(--space-m)) * 1.1 / 3.4 + var(--space-m));
+    }
+  }
+</style>

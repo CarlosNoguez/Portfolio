@@ -1,0 +1,9 @@
+---
+/** <ArchitectureDiagram /> as used in the MDX bodies, bound to this page's project and language. */
+import ArchitectureDiagram from '../diagrams/ArchitectureDiagram.astro';
+import { caseContext } from './caseContext';
+
+const { lang, slug } = caseContext(Astro.url.pathname);
+---
+
+<ArchitectureDiagram project={slug} lang={lang} />

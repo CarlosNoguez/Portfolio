@@ -1,0 +1,144 @@
+---
+slug: eight
+lang: es
+title: Eight
+tagline: 8 minutos. Alguien escucha.
+summary: App móvil de conversaciones por texto de 8 minutos para que alguien se sienta escuchado. La llevé de la idea a beta cerrada como único owner, del producto a la seguridad.
+status: closed-beta
+statusLabel: Beta cerrada
+order: 1
+ownership: [problem, product, architecture, backend, client, security, release]
+glance:
+  - label: Rol
+    value: Owner y Lead Engineer, de punta a punta
+  - label: Plataformas
+    value: iOS y Android (Flutter), API (NestJS) y backoffice web (Flutter web)
+  - label: Stack
+    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL, Redis, WebSockets, Docker, GitHub Actions
+  - label: IA
+    value: Oyente conversacional sobre Groq, con proveedor intercambiable y guardrails propios
+  - label: Estado
+    value: Beta cerrada, con la publicación en App Store y Google Play en preparación
+facts:
+  - "Solo, de la idea a la beta cerrada"
+  - "iOS, Android y panel web"
+  - "Cada mensaje se modera antes de llegar"
+website: https://carlosnoguez.github.io/eight-web/
+disclaimer: No es terapia ni un servicio de emergencia.
+seoDescription: "Case study de Eight: app Flutter y API NestJS para conversaciones de 8 minutos, con moderación antes de cada mensaje, un oyente de IA con guardrails y privacidad por defecto."
+---
+
+## El problema
+
+Mucha gente no necesita un consejo ni una terapia: necesita que alguien la escuche un rato. Las opciones que existen no sirven para eso.
+
+- **Redes sociales:** están pensadas para mostrarse, no para ser escuchado. Hay métricas, audiencia y exposición.
+- **Chats anónimos al azar:** son rápidos, pero inseguros. No hay moderación ni responsabilidad, y las tiendas de apps los restringen.
+- **Terapia o líneas de crisis:** son necesarias, pero tienen otro propósito y otro umbral de entrada.
+
+El desafío no era solo técnico. Había que hacer fácil la conexión entre desconocidos sin resignar seguridad, privacidad ni ética, en un dominio sensible como la salud emocional.
+
+## La solución
+
+Eight ofrece conversaciones cortas, solo de texto, entre cuentas reales y con moderación. Hay tres maneras de entrar: **Hablar** (quiero que me escuchen), **Escuchar** (quiero escuchar a alguien) y el **oyente de IA**, para cuando no hay nadie disponible o la persona lo prefiere.
+
+Así funciona una sesión:
+
+1. La persona elige Hablar o Escuchar.
+2. El servidor la empareja con alguien del rol opuesto. Si no hay oyentes, ofrece el oyente de IA.
+3. Conversan por texto mientras corre un reloj de 8 minutos controlado por el servidor.
+4. Cada mensaje pasa por moderación antes de llegar al otro lado.
+5. Al cerrar, cada uno hace una evaluación breve: cómo se siente, si se sintió escuchado y de 1 a 5 estrellas.
+6. Si las dos personas aceptan, pueden volver a conectarse más adelante desde "Tu gente".
+7. Quien escucha bien gana créditos para hablar con la IA.
+
+La monetización es solo con compras únicas (packs de IA, packs de reconexión y Eight Plus), sin suscripciones. Pagar nunca anula una sanción de moderación.
+
+La interfaz tenía que transmitir calma. Le di una dirección visual propia en dos iteraciones: azul pizarra y verde salvia, paisajes de colinas dibujados con `CustomPainter` que cambian según el momento del día y una navegación de tres secciones (Inicio, Tu gente, Cuenta). Las pantallas están probadas desde 320 px de ancho, en español y en inglés completos.
+
+## Qué no es
+
+Definí estos límites desde el inicio. Eight no es una red social: no tiene seguidores, feed, likes ni perfiles públicos. Tampoco es una app de citas, ni terapia, ni un servicio de emergencia. En el MVP es solo texto, sin voz, video, imágenes ni adjuntos.
+
+Cada cosa que dejé afuera fue una categoría de riesgo menos que moderar.
+
+## Mi rol
+
+Fui el único responsable del producto, desde la idea hasta la beta. Es el mismo trabajo que hago con clientes: entender un problema ambiguo, convertirlo en un sistema que funciona y hacerme cargo hasta que llega a manos de usuarios.
+
+- **Producto:** escribí el SRS, definí el alcance del MVP, lo que la app no iba a hacer y un North Star que pone la seguridad por encima del revenue.
+- **Arquitectura:** diseñé un monolito modular con más de 20 módulos de dominio y documenté cada decisión importante en un ADR.
+- **Backend:** API REST y WebSockets en NestJS, emparejamiento y reloj de sesión en Redis, moderación, pagos, analytics y métricas.
+- **Mobile:** app Flutter para iOS y Android, bilingüe, con su propio sistema de diseño.
+- **Backoffice:** panel interno para el staff, con 2FA, cola de moderación, fichas de usuario y registro de auditoría.
+- **Seguridad y operación:** endurecimiento para producción, rate limiting, backups cifrados, migraciones y CI.
+- **Entrega por etapas:** dividí el producto en 8 cortes verticales, cada uno usable de punta a punta antes de pasar al siguiente.
+- **Coordinación con terceros:** separé lo que dependía de mí de lo que necesitaba cuentas de tiendas o revisión legal, y avancé en paralelo sin quedar bloqueado.
+
+Escribí la especificación, la arquitectura y los criterios de aceptación. Los agentes de IA aceleraron la implementación, los tests y la revisión de código; las decisiones quedaron de mi lado.
+
+## Arquitectura
+
+<ArchitectureDiagram />
+
+Los dos clientes solo muestran estado y envían intenciones. Toda regla que afecte a otra persona o al dinero se resuelve en la API, que usa PostgreSQL para los datos, Redis para el emparejamiento, el reloj y las cuotas, y Groq para el oyente de IA.
+
+## Decisiones clave
+
+La regla que guió todo es que **el servidor es la autoridad**. El cliente nunca decide algo que afecte a otra persona o al dinero.
+
+| Decisión | Por qué | Trade-off |
+| --- | --- | --- |
+| Monolito modular en NestJS, no microservicios | Un solo equipo y un dominio todavía en movimiento. Los límites entre módulos permiten separar servicios más adelante | Escala horizontal más gruesa al principio |
+| Reloj de 8 minutos y emparejamiento en el servidor, sobre Redis | Ningún cliente puede alargar una sesión ni elegir con quién hablar | Más estado en el servidor y dependencia de Redis |
+| Redis falla cerrado | Si Redis cae, no se empareja a nadie; nunca se conecta a dos personas sin control | Menos disponibilidad a cambio de seguridad |
+| Moderación antes de entregar cada mensaje | Un mensaje dañino no llega nunca, en lugar de borrarse después | Algo más de latencia por mensaje |
+| Créditos y compras validados solo en el servidor | El cliente no puede otorgarse créditos; los recibos se verifican del lado del servidor | Más integración con cada tienda |
+| Solo compras únicas, sin suscripciones | Coherente con un producto de bienestar y con las políticas de las tiendas | Ingreso menos predecible |
+| Proveedor de IA intercambiable | La app no depende de un solo proveedor: en desarrollo usa un mock y en beta, Groq | Una capa de abstracción más que mantener |
+| Arranque en producción con guards | El servidor se niega a iniciar con secretos débiles, pagos simulados o CORS abierto | Configurar cada entorno lleva más trabajo |
+| Entrega en 8 cortes verticales | Cada corte se puede probar con usuarios reales | Algunas piezas transversales se rehicieron entre cortes |
+
+## Seguridad, privacidad e IA responsable
+
+En un producto de salud emocional, la seguridad es el centro del producto, no una feature más.
+
+**Oyente de IA con límites.** La IA nunca dice ser humana ni hace diagnósticos. Antes de responder detecta señales de crisis, intentos de inyección de prompts y pedidos fuera de propósito. Tiene un límite de 20 turnos por conversación, presupuestos por usuario y globales en Redis, un filtro de salida y enmascarado de datos de contacto. Lo validé con una batería de pruebas de red-team.
+
+**IA sin costo y sin retención de datos.** En la beta uso el plan gratuito de Groq con modelos open-weight (`gpt-oss-120b`, con `gpt-oss-20b` de respaldo), configurado para no retener datos. Si se acaba la cuota, el sistema reduce el uso en lugar de generar costos.
+
+**Ayuda en crisis sin inventar nada.** Los recursos de emergencia viven en el servidor, verificados, con fuente y fecha. Ningún número está escrito en el código de la app, y si un país no tiene datos verificados la lista queda vacía. Con un toque se llama a esos números o a contactos de confianza, pero Eight nunca llama ni manda mensajes por su cuenta.
+
+**Privacidad por defecto.** La otra persona solo ve tu nombre; el país y el rango de edad son opcionales. El email y la fecha de nacimiento no se muestran nunca. Las analytics registran solo eventos de una lista permitida y nunca el contenido de los mensajes. La cuenta se puede borrar desde la app.
+
+**Endurecimiento de la API.** Tickets de un solo uso para el WebSocket, rate limiting por usuario y por IP, bloqueo tras intentos de login fallidos, refresh tokens con rotación, chequeo de contraseñas filtradas (HIBP), redacción de datos sensibles en los logs y pruebas de IDOR. El staff entra con 2FA TOTP, con registro de auditoría. Revisé todo contra los checklists OWASP ASVS y MASVS.
+
+**Mayoría de edad.** La edad se calcula en el servidor a partir de la fecha de nacimiento, y se rechaza a los menores de 18.
+
+## Calidad y operación
+
+- **Tests:** más de 570 automatizados: 205 en la API (Jest), 315 en mobile y 52 en el backoffice. Además, scripts de integración contra Postgres y Redis reales que cubren seguridad, cuentas, IDOR, IA y 2FA del staff.
+- **CI:** corre en cada pull request, con jobs separados para la API, seguridad, mobile y backoffice, y Dependabot para las dependencias.
+- **Base de datos:** migraciones de TypeORM con un chequeo de drift en CI.
+- **Datos:** backups cifrados con `pg_dump` y una verificación de restore.
+- **Observabilidad:** Sentry opcional y métricas de producto propias, con un mapa de eventos definido antes de instrumentar.
+- **Entorno local:** todo levanta con un solo `docker compose up`, con contratos documentados en OpenAPI y en una especificación del WebSocket.
+- **Versionado:** un endpoint de versión y un guard que pide actualizar la app cuando una versión queda vieja.
+
+## Estado y próximos pasos
+
+Eight está en **beta cerrada**, con los 8 cortes del MVP terminados y el endurecimiento para producción ya integrado.
+
+En curso:
+
+- Publicación en App Store y Google Play: información legal y soporte, versión mínima, manifiesto de privacidad de iOS y firma de release en Android.
+- Compras reales dentro de la app y login con Apple y Google, ya preparados detrás de stubs.
+- Revisión legal de la política de privacidad, los términos y las normas de la comunidad.
+- Recursos de ayuda en crisis para más países, cada uno con fuente verificada.
+
+## Aprendizajes
+
+- **Decir qué no hace el producto ahorra más trabajo que cualquier optimización.** Excluir voz, imágenes, feeds y chat anónimo eliminó categorías enteras de riesgo.
+- **Las decisiones escritas escalan.** Los ADRs me permitieron retomar el proyecto después de semanas, o sumar a alguien, sin volver a discutir lo ya resuelto.
+- **Una restricción de costo es una restricción de diseño.** Correr la IA sin costo obligó a diseñar cuotas, modelos de respaldo y degradación controlada, que igual iban a hacer falta en producción.
+- **Hay que separar lo bloqueado de lo que se puede avanzar.** Las cuentas de tiendas y la revisión legal dependían de terceros, así que dejé el código listo detrás de stubs para activarlo el día que lleguen.

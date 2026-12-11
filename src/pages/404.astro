@@ -1,0 +1,81 @@
+---
+/**
+ * Not-found page. Astro writes it to dist/404.html, the root of the Pages
+ * artifact, which is where GitHub Pages looks for a project site's 404 (it
+ * serves it for any missing URL under /Portfolio/). Every href/src is built
+ * with the base, so assets resolve whatever the missing URL's depth was.
+ * One page for both languages, since Pages serves a single 404.
+ */
+import Base from '../layouts/Base.astro';
+import { localizedPath } from '../i18n/ui';
+
+const homeEn = localizedPath('en', '/');
+const homeEs = localizedPath('es', '/');
+---
+
+<Base
+  lang="en"
+  footer="compact"
+  title="Page not found — Carlos Noguez"
+  description="This page doesn't exist. Go back to Carlos Noguez's portfolio home."
+  altPath={homeEs}
+>
+  <meta slot="head" name="robots" content="noindex" />
+  <section class="container not-found" aria-labelledby="nf-title">
+    <p class="not-found__code" aria-hidden="true">404</p>
+    <h1 id="nf-title" class="not-found__title">Page not found</h1>
+    <p class="not-found__text">This page doesn't exist or has moved.</p>
+    <p class="not-found__link"><a href={homeEn} data-home="en">Go to the home page</a></p>
+
+    <div class="not-found__es" lang="es">
+      <p class="not-found__text">Esta página no existe o cambió de lugar.</p>
+      <p class="not-found__link"><a href={homeEs} data-home="es">Ir al inicio</a></p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .not-found {
+    display: grid;
+    align-content: center;
+    gap: var(--space-s);
+    min-block-size: 60vh;
+    padding-block: var(--space-2xl);
+  }
+
+  .not-found__code {
+    font-size: var(--display-1);
+    font-weight: 600;
+    line-height: var(--leading-name);
+    letter-spacing: var(--tracking-name);
+    color: var(--slate);
+  }
+
+  .not-found__title {
+    font-size: var(--display-3);
+    font-weight: 600;
+    line-height: var(--leading-display);
+    letter-spacing: var(--tracking-display);
+  }
+
+  .not-found__text {
+    max-inline-size: var(--measure-narrow);
+    font-size: var(--step-1);
+    line-height: var(--leading-snug);
+    color: var(--slate);
+  }
+
+  .not-found__link a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+
+  .not-found__es {
+    display: grid;
+    gap: var(--space-s);
+    margin-block-start: var(--space-m);
+    padding-block-start: var(--space-m);
+    border-block-start: var(--hairline) solid var(--line);
+  }
+</style>

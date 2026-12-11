@@ -1,0 +1,103 @@
+---
+/*
+ * Stack grouped by layer, as text. The AI-assisted layer's (id 'ai') last
+ * entry is a sentence about how the tools are used, so it renders as a note under the
+ * layer instead of as one more item.
+ */
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+const layers = s.stack.map((layer) =>
+  layer.id === 'ai'
+    ? { layer: layer.layer, items: layer.items.slice(0, -1), note: layer.items.at(-1) }
+    : { layer: layer.layer, items: layer.items, note: undefined },
+);
+---
+
+<section class="container section stack" id="stack" aria-labelledby="stack-heading">
+  <h2 class="section-title" id="stack-heading">{s.stackHeading}</h2>
+  <dl class="stack__layers">
+    {
+      layers.map((l) => (
+        <div class="stack__layer">
+          <dt>{l.layer}</dt>
+          <dd>
+            <ul class="stack__items" role="list">
+              {l.items.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+            {l.note && <p class="stack__note">{l.note}</p>}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>
+
+<style>
+  .stack__layers {
+    display: grid;
+    gap: var(--space-m) var(--grid-gap);
+    margin-block-start: clamp(2rem, 1.5rem + 2vw, 2.5rem);
+  }
+
+  @media (min-width: 40rem) {
+    .stack__layers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 56rem) {
+    .stack__layers {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      row-gap: var(--space-l);
+    }
+  }
+
+  .stack__layer {
+    padding-block-start: var(--space-s);
+    border-block-start: var(--hairline) solid var(--rule);
+  }
+
+  .stack__layer dt {
+    font-weight: 600;
+    font-size: var(--step-1);
+    line-height: var(--leading-snug);
+    letter-spacing: -0.02em;
+  }
+
+  .stack__layer dd {
+    margin: var(--space-2xs) 0 0;
+  }
+
+  /* Items run on as a sentence, comma-separated. */
+  .stack__items {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .stack__items li {
+    display: inline;
+  }
+
+  .stack__items li:not(:last-child)::after {
+    content: ', ';
+  }
+
+  .stack__note {
+    margin-block-start: var(--space-2xs);
+    max-inline-size: 34ch;
+    font-size: var(--step--1);
+    line-height: var(--leading-snug);
+    color: var(--muted);
+  }
+</style>

@@ -1,0 +1,171 @@
+---
+import type { Lang } from '../i18n/ui';
+import { assetPath, contact, localizedPath, t } from '../i18n/ui';
+import LangSwitch from './LangSwitch.astro';
+import ThemeToggle from './ThemeToggle.astro';
+
+interface Props {
+  lang: Lang;
+  altPath?: string;
+}
+
+const { lang, altPath } = Astro.props;
+const strings = t(lang);
+const sections = [
+  { id: 'projects', label: strings.nav.projects },
+  { id: 'experience', label: strings.nav.experience },
+  { id: 'contact', label: strings.nav.contact },
+];
+// "Download CV" reads as "CV" on narrow screens; the word before it stays in
+// the accessible name (clipped, not removed).
+const [cvLead, cvLast] = (() => {
+  const words = strings.nav.downloadCv.split(' ');
+  return [words.slice(0, -1).join(' '), words.at(-1)];
+})();
+---
+
+<header class="site-header" transition:animate="none">
+  <div class="container site-header__inner">
+    <a class="site-header__name" href={localizedPath(lang, '/')} aria-label={strings.homeLinkLabel}>
+      Carlos Noguez
+    </a>
+    <div class="site-header__controls">
+      <nav class="site-nav" aria-label={strings.nav.label}>
+        <ul role="list">
+          {
+            sections.map((s) => (
+              <li class="site-nav__section">
+                <a href={localizedPath(lang, `/#${s.id}`)}>{s.label}</a>
+              </li>
+            ))
+          }
+          <li>
+            <a class="site-nav__cv" href={assetPath(contact.cvFile)} type="application/pdf">
+              <span class="site-nav__cv-lead">{cvLead} </span>{cvLast}<span class="sr-only"> (PDF)</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+      <LangSwitch lang={lang} altPath={altPath} />
+      <ThemeToggle lang={lang} />
+    </div>
+  </div>
+</header>
+
+<style>
+  /* Quiet bar: the name as a small 600-weight mark on the left; section
+     links in grey, the CV as the one outlined pill, then language and theme. */
+  .site-header__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+    min-block-size: var(--header-h);
+  }
+
+  .site-header__name {
+    font-size: var(--step-0);
+    font-weight: 600;
+    letter-spacing: var(--tracking-ui);
+    line-height: 1;
+    color: var(--fg);
+    text-decoration: none;
+    white-space: nowrap;
+    /* 44px tall target without changing how the mark looks. */
+    padding-block: 0.875rem;
+  }
+
+  .site-header__name:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+  }
+
+  .site-header__controls {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3xs);
+    margin-inline-end: -0.25rem;
+  }
+
+  .site-nav ul {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.25rem, 1.4vw, 1.25rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    padding-inline: 0.375rem;
+    font-size: var(--step--1);
+    letter-spacing: var(--tracking-ui);
+    color: var(--muted);
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .site-nav a:hover {
+    color: var(--fg);
+  }
+
+  /* The CV pill: hairline ink outline, fills with ink on hover. The visible
+     pill is 36px inside a 44px target. */
+  .site-nav a.site-nav__cv {
+    position: relative;
+    padding-inline: 1rem;
+    color: var(--fg);
+    font-weight: 500;
+    white-space: pre;
+    isolation: isolate;
+  }
+
+  .site-nav__cv::before {
+    content: '';
+    position: absolute;
+    inset: 0.25rem 0;
+    z-index: -1;
+    border: var(--hairline) solid var(--fg);
+    border-radius: var(--radius-pill);
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .site-nav a.site-nav__cv:hover {
+    color: var(--bg);
+  }
+
+  .site-nav__cv:hover::before {
+    background: var(--fg);
+  }
+
+  .site-nav a.site-nav__cv:focus-visible {
+    outline-offset: 0;
+    border-radius: var(--radius-pill);
+  }
+
+  @media (max-width: 47.99rem) {
+    .site-nav__section {
+      display: none;
+    }
+  }
+
+  /* Narrow phones: the pill reads "CV"; the lead word stays in the name. */
+  @media (max-width: 26rem) {
+    .site-nav a.site-nav__cv {
+      padding-inline: 0.875rem;
+    }
+
+    .site-nav__cv-lead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+</style>

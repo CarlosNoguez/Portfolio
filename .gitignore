@@ -1,34 +1,27 @@
-# Files and directories created by pub.
-**/doc/api/
-.dart_tool/
-.packages
+.superpowers/
+node_modules/
+dist/
+.astro/
+test-results/
+playwright-report/
+.lhci-site/
+.lighthouseci/
 
-# Conventional directory for build output.
-/build/
+# Private notes, the CV source and product screenshots (kept on disk only)
+sources/
+how_am_i.md
+*.md.local
 
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
+# Local env and editor files
+.env
+.env.*
+!.env.example
 .DS_Store
-.atom/
-.buildlog/
-.history
-.svn/
-migrate_working_dir/
-
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
+Thumbs.db
+.vscode/
 .idea/
 
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter related
-.flutter-plugins
-.flutter-plugins-dependencies
+# private notes and planning (not published)
+docs/superpowers/
+docs/CURSOR_REVIEW.md
+Carlos_Noguez_Resume 2026.docx.md

@@ -1,0 +1,73 @@
+---
+/*
+ * Four working principles taken from the case studies. Ruled typographic
+ * rows: the principle as a short statement, the reasoning beside it. Not a
+ * sequence, so no numbers.
+ */
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+---
+
+<section class="container section how" id="how-i-work" aria-labelledby="how-heading">
+  <h2 class="section-title" id="how-heading">{s.howIWorkHeading}</h2>
+  <ul class="how__list" role="list">
+    {
+      s.howIWork.map((p) => (
+        <li class="how__item">
+          <h3 class="how__title">{p.title}</h3>
+          <p class="how__body">{p.body}</p>
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .how__list {
+    margin: clamp(2rem, 1.5rem + 2vw, 2.5rem) 0 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: var(--hairline) solid var(--fg);
+  }
+
+  .how__item {
+    padding-block: var(--space-m);
+    border-block-end: var(--hairline) solid var(--rule);
+  }
+
+  .how__title {
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    max-inline-size: 22ch;
+  }
+
+  .how__body {
+    margin-block-start: var(--space-2xs);
+    max-inline-size: var(--measure-narrow);
+    color: var(--muted);
+  }
+
+  @media (min-width: 48rem) {
+    .how__item {
+      display: grid;
+      grid-template-columns: 1.1fr 2.3fr;
+      column-gap: var(--space-m);
+      align-items: baseline;
+      padding-block: 1.75rem;
+    }
+
+    .how__body {
+      margin: 0;
+      color: var(--fg);
+    }
+  }
+</style>

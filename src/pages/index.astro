@@ -1,0 +1,18 @@
+---
+import Base from '../layouts/Base.astro';
+import { personJsonLd } from '../data/seo';
+import Home from '../components/home/Home.astro';
+const description =
+  'Carlos Noguez, Software Engineer · Product & Forward Deployed. I take an unclear problem to a working product, end to end. Flutter is my specialty.';
+---
+
+<Base
+  lang="en"
+  footer="compact"
+  title="Carlos Noguez · Software Engineer"
+  description={description}
+  ogImage="/og/home-en.png"
+  jsonLd={[personJsonLd(description)]}
+>
+  <Home lang="en" />
+</Base>

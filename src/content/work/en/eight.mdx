@@ -1,0 +1,144 @@
+---
+slug: eight
+lang: en
+title: Eight
+tagline: 8 minutes. Someone listens.
+summary: A mobile app for 8-minute text conversations that help people feel heard. I took it from idea to closed beta as sole owner, from product to security.
+status: closed-beta
+statusLabel: Closed beta
+order: 1
+ownership: [problem, product, architecture, backend, client, security, release]
+glance:
+  - label: Role
+    value: Owner and lead engineer, end to end
+  - label: Platforms
+    value: iOS and Android (Flutter), API (NestJS) and web backoffice (Flutter web)
+  - label: Stack
+    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL, Redis, WebSockets, Docker, GitHub Actions
+  - label: AI
+    value: Conversational listener on Groq, behind a swappable provider and custom guardrails
+  - label: Status
+    value: Closed beta, App Store and Google Play submission in preparation
+facts:
+  - "Solo, from idea to closed beta"
+  - "iOS, Android and an admin web panel"
+  - "Every message moderated before it's delivered"
+website: https://carlosnoguez.github.io/eight-web/
+disclaimer: Not therapy or an emergency service.
+seoDescription: "Eight case study: a Flutter app and NestJS API for 8-minute conversations, with moderation before every message, a guardrailed AI listener and privacy by default."
+---
+
+## The problem
+
+A lot of people don't need advice or therapy. They need someone to listen for a while, and the options they have today aren't built for that.
+
+- **Social media** is built for showing yourself, not for being heard. There are metrics, an audience and exposure.
+- **Random anonymous chats** are quick but unsafe. Nobody moderates them, nobody is accountable, and the app stores restrict them.
+- **Therapy and crisis lines** matter, but they serve a different purpose and have a higher bar to entry.
+
+The hard part wasn't only technical. Connecting strangers had to be easy without giving up safety, privacy or ethics, in a domain as sensitive as emotional health.
+
+## The solution
+
+Eight offers short, text-only conversations between real, moderated accounts. There are three ways in: **Talk** (I want to be heard), **Listen** (I want to hear someone out) and the **AI listener**, for when nobody is available or the person would rather use it.
+
+A session works like this:
+
+1. The person picks Talk or Listen.
+2. The server matches them with someone in the opposite role. If no listeners are free, it offers the AI listener.
+3. They chat while an 8-minute clock, owned by the server, runs.
+4. Every message goes through moderation before it reaches the other side.
+5. At the end, each person leaves a short check-in: how they feel, whether they felt heard, and 1 to 5 stars.
+6. If both agree, they can reconnect later from "Your people".
+7. Good listeners earn credits to talk with the AI.
+
+Revenue comes only from one-time purchases (AI packs, reconnection packs and Eight Plus), with no subscriptions. Paying never lifts a moderation penalty.
+
+The interface had to feel calm. I gave it its own visual direction over two iterations: slate blue and sage green, layered hill landscapes drawn with `CustomPainter` that shift with the time of day, and a three-tab navigation (Home, Your people, Account). Screens are tested down to 320 px wide, with full Spanish and English.
+
+## What it is not
+
+I set these limits on day one. Eight is not a social network: no followers, no feed, no likes, no public profiles. It isn't a dating app, therapy or an emergency service either. The MVP is text only, with no voice, video, images or attachments.
+
+Everything I left out was one less category of risk to moderate.
+
+## My role
+
+I was solely responsible for the product, from the idea to the beta. It's the same work I do with clients: take an ambiguous problem, turn it into a system that works, and own it until it's in people's hands.
+
+- **Product:** wrote the SRS, scoped the MVP and what the app would not do, and set a North Star that ranks safety above revenue.
+- **Architecture:** designed a modular monolith with 20+ domain modules and recorded every significant decision in an ADR.
+- **Backend:** REST API and WebSockets in NestJS, matching and the session clock in Redis, moderation, payments, analytics and metrics.
+- **Mobile:** a bilingual Flutter app for iOS and Android with its own design system.
+- **Backoffice:** an internal staff panel with 2FA, a moderation queue, user records and an audit log.
+- **Security and operations:** production hardening, rate limiting, encrypted backups, migrations and CI.
+- **Incremental delivery:** split the product into 8 vertical slices, each usable end to end before starting the next.
+- **Third parties:** separated what depended on me from what needed store accounts or legal review, and kept both moving in parallel so neither blocked the other.
+
+I wrote the spec, the architecture and the acceptance criteria. AI agents sped up implementation, testing and code review; the decisions stayed with me.
+
+## Architecture
+
+<ArchitectureDiagram />
+
+Both clients only render state and send intents. Any rule that affects another person or money is resolved in the API, which uses PostgreSQL for data, Redis for matching, the clock and quotas, and Groq for the AI listener.
+
+## Key decisions
+
+One rule drove everything: **the server is the authority**. The client never decides anything that affects another person or money.
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| Modular monolith in NestJS, not microservices | One team and a domain still taking shape. Module boundaries leave room to split services out later | Coarser horizontal scaling early on |
+| 8-minute clock and matching on the server, in Redis | No client can stretch a session or choose who it talks to | More server-side state and a hard dependency on Redis |
+| Redis fails closed | If Redis goes down, nobody gets matched; two people are never connected without control | Lower availability in exchange for safety |
+| Moderation before each message is delivered | A harmful message never arrives, instead of being deleted afterwards | A bit more latency per message |
+| Credits and purchases validated only on the server | The client can't grant itself credits; receipts are verified server-side | More integration work per store |
+| One-time purchases only, no subscriptions | Fits a wellbeing product and the store policies | Less predictable revenue |
+| Swappable AI provider | No lock-in to one vendor: a mock in development, Groq in the beta | One more abstraction layer to maintain |
+| Production boot guards | The server refuses to start with weak secrets, simulated payments or open CORS | Setting up each environment takes more work |
+| Delivery in 8 vertical slices | Each slice can be tested with real people | Some cross-cutting pieces were reworked between slices |
+
+## Security, privacy and responsible AI
+
+In an emotional-health product, safety is the core of the product, not one feature among others.
+
+**An AI listener with limits.** The AI never claims to be human and never diagnoses. Before it answers, it checks for crisis signals, prompt-injection attempts and off-purpose requests. It is capped at 20 turns per conversation, has per-user and global budgets in Redis, an output filter and masking of contact details. I validated it with a red-team test suite.
+
+**AI at zero cost, with no data retention.** The beta runs on Groq's free tier with open-weight models (`gpt-oss-120b`, falling back to `gpt-oss-20b`), configured not to retain data. When the quota runs out, the system scales usage down instead of running up costs.
+
+**Crisis help that invents nothing.** Emergency resources live on the server, verified, each with a source and a date. No phone number is hardcoded in the app, and a country without verified data gets an empty list. One tap calls those numbers or a trusted contact, but Eight never calls or messages anyone on its own.
+
+**Private by default.** The other person only sees your name; country and age range are optional. Email and date of birth are never shown. Analytics record only allowlisted events and never message content. Accounts can be deleted from inside the app.
+
+**A hardened API.** Single-use WebSocket tickets, per-user and per-IP rate limiting, lockout after failed logins, rotating refresh tokens, a breached-password check (HIBP), redaction of sensitive data in logs and IDOR tests. Staff sign in with TOTP 2FA, with an audit log. I reviewed it all against the OWASP ASVS and MASVS checklists.
+
+**Adults only.** Age is computed on the server from the date of birth, and anyone under 18 is turned away.
+
+## Quality and operations
+
+- **Tests:** 570+ automated: 205 in the API (Jest), 315 in mobile and 52 in the backoffice, plus integration scripts against real Postgres and Redis covering security, accounts, IDOR, AI and staff 2FA.
+- **CI:** runs on every pull request, with separate jobs for the API, security, mobile and backoffice, and Dependabot for dependencies.
+- **Database:** TypeORM migrations with a drift check in CI.
+- **Data:** encrypted `pg_dump` backups with restore verification.
+- **Observability:** optional Sentry and in-house product metrics, with an event map defined before any instrumentation.
+- **Local setup:** everything comes up with a single `docker compose up`, with contracts documented in OpenAPI and a WebSocket spec.
+- **Versioning:** a version endpoint and a guard that asks people to update when their app version gets too old.
+
+## Status and next steps
+
+Eight is in **closed beta**. All 8 MVP slices are done and the production hardening is merged.
+
+In progress:
+
+- App Store and Google Play submission: legal and support info, minimum version check, iOS privacy manifest and Android release signing.
+- Real in-app purchases and Sign in with Apple and Google, already wired behind stubs.
+- Legal review of the privacy policy, terms and community guidelines.
+- Crisis resources for more countries, each with a verified source.
+
+## What I learned
+
+- **Saying what the product won't do saves more work than any optimization.** Leaving out voice, images, feeds and anonymous chat removed whole categories of risk.
+- **Written decisions scale.** ADRs let me pick the project back up after weeks away, or bring someone in, without reopening settled questions.
+- **A cost constraint is a design constraint.** Running the AI at zero cost forced quotas, fallback models and graceful degradation, all of which production would have needed anyway.
+- **Separate what's blocked from what can move.** Store accounts and legal review depended on others, so I left the code ready behind stubs, to switch on the day they arrive.

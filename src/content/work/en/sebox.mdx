@@ -1,0 +1,161 @@
+---
+slug: sebox
+lang: en
+title: SeBox
+tagline: Reversible containment for testing untrusted software on Windows.
+summary: SeBox lets you try untrusted software on a Windows PC with no VM and no kernel driver. I designed and built it end to end, from the Win32 engine to the installer.
+status: available-on-request
+statusLabel: "Trial & Pro on request"
+order: 2
+ownership: [problem, product, architecture, backend, client, security, release]
+glance:
+  - label: Role
+    value: Owner and sole developer, from product to delivery
+  - label: Platform
+    value: Desktop, Windows 10 (1809+) and Windows 11
+  - label: Stack
+    value: C# 5, .NET Framework 4.7.2, WinForms, Win32 via P/Invoke, Windows service, Inno Setup, GitHub Actions
+  - label: Size
+    value: 8 projects and about 58,700 lines of C#
+  - label: Pace
+    value: 22 versions in about five weeks
+  - label: Status
+    value: Built and working on real Windows, with green CI. Trial and Pro versions on request
+facts:
+  - "151 attack techniques tested"
+  - "22 versions in 5 weeks"
+  - "Works on Windows Home, no VM"
+website: https://carlosnoguez.github.io/sebox-web/
+cta:
+  label: "Request a trial or Pro version"
+  href: "mailto:carlosrnoguez@gmail.com?subject=SeBox%20trial%20%2F%20Pro"
+seoDescription: "SeBox case study: user-mode containment for testing untrusted software on Windows, with no VM and no kernel driver. A C# engine on Win32, an in-house attack simulator and CI."
+---
+
+## The problem
+
+When you need to open an installer, a plugin or a macro-laden spreadsheet from a source you don't trust, there's nothing between "open it and hope" and "set up a virtual machine".
+
+- **Antivirus** decides from signatures whether something is malicious. If it doesn't recognize the program, the program runs with all of your permissions.
+- **Windows Sandbox** only exists on Pro, Enterprise and Education, needs virtualization, and wipes everything on close without telling you what happened.
+- **Kernel-driver sandboxes** install low-level components that can clash with other software.
+- **Disk freezing** rolls everything back on reboot, including what you wanted to keep.
+- **Cloud sandboxes** mean uploading the file to a third party.
+
+The challenge wasn't blocking. It was containing a program on the real PC, in user mode and on Windows Home, without breaking the rest of the desktop, and then explaining to a non-technical person what it did and what is worth keeping. All without the tool itself connecting anywhere, because a privacy tool that phones home contradicts itself.
+
+## The solution
+
+SeBox turns a test into a session with a start and an end: lock, test, unlock. The network doesn't come back until whatever was left behind has been reviewed.
+
+1. **Compatibility.** On first run, SeBox checks the machine with real functional tests, such as a firewall rule that has to actually drop a connection, and gives a verdict: ready, ready with warnings, or not supported.
+2. **Lock.** It cuts inbound and outbound traffic, blocks 60+ interpreters and system tools that could undo the lock, creates a restore point for the disks and takes a snapshot of the system.
+3. **Test.** You use the PC as usual. Anything opened from outside the installed programs is reopened in a test account that can't read your profile. A SYSTEM service restores every 3 seconds any rule something tries to delete.
+4. **Unlock.** It closes the test's processes, cancels new scheduled tasks, services, BITS transfers and startup hooks, and shows a summary with warning signs. New executables go to quarantine by default.
+5. **Back online.** Only if everything above is resolved. If something couldn't be verified, the network stays off and a list of pending items appears.
+6. **Panic.** A button, a shortcut or the tray icon shuts everything down from its own process, and only reopens the network if the check passes.
+
+The design goal was that a non-technical person always knows whether they're protected and what they need to decide. Everything revolves around two buttons, Lock and Unlock, with panic always in view. Version 1.5 asked you to choose between three isolation modes; from 1.6 on, SeBox decides on its own: anything not installed gets isolated. The summary groups files by program and vendor instead of listing folders.
+
+## What it is not
+
+- **It's not antivirus.** It doesn't decide whether something is malicious. SeBox seeing nothing doesn't prove a program is safe, and the summary always says so.
+- **It's not a virtual machine and it doesn't touch the kernel.** It runs in user mode, which is why it works on Windows Home with the real GPU.
+- **It doesn't promise total safety.** The product says it plainly: "reduces the risk, doesn't remove it". I cut reassuring copy like "you can safely unlock now", because false confidence is worse than having no tool.
+- **It never deletes anything without quarantine** and never touches Windows files. The most it does to a file is move it.
+- **It doesn't connect to anything.** No telemetry, no auto-update, no account. The only connection it ever opens is an empty TCP probe to confirm the network is cut.
+
+Those limits were a product decision: promise a few things and be able to prove each one. Six concrete promises replaced a "safe" that no user-mode tool can deliver.
+
+## My role
+
+I ran the whole cycle on my own: I took a fuzzy problem ("I want to try things without risking my PC") and turned it into a finished product with clear limits, attack testing and a concrete distribution plan.
+
+- **Product.** Defined who it's for (people on Windows Home, offices, developers opening unfamiliar codebases) and who it isn't for. Wrote the six promises and designed the Free and Pro editions around one rule: protection is never paid.
+- **Architecture.** Split UI, engine, watchdog service and test tooling into 8 projects, around one central trust rule: everything elevated SeBox acts on must live where the test account can't write.
+- **Engine and OS.** Built the containment on Windows APIs: software restriction policies, firewall, Job Objects, tokens and local accounts, VSS snapshots, the NTFS USN journal, ETW, Authenticode and DPAPI.
+- **Desktop.** 14 WinForms screens in Spanish and English, with light and dark themes and high-contrast support.
+- **Security.** A full audit across five areas, with follow-up and closure, plus an attack simulator to find holes on a real PC.
+- **Infra and delivery.** A build with no Visual Studio, the installer, CI on Windows, and small versions that each work end to end: 22 in about five weeks.
+
+I wrote the spec, the architecture and the acceptance criteria, and orchestrated AI agents that sped up implementation, testing and review. The decisions were mine.
+
+It's a Forward Deployed Engineer's job: walk into a real, hostile environment (a PC with its own Windows, permissions and antivirus), find the constraint that rules everything (no kernel, no network, no VM) and deliver something that works there, measured on site and not just in the lab.
+
+## Architecture
+
+<ArchitectureDiagram />
+
+The test account runs the untrusted program, but it can't write where SeBox keeps its commands, its state and its own copy. The SYSTEM service puts back any Windows rule something tries to remove.
+
+## Key decisions
+
+Every decision bought something at a price. These are the ones that mattered most.
+
+| Decision | Why | Trade-off |
+| --- | --- | --- |
+| User-mode containment, no driver or hypervisor | Works on Windows Home, uses the real GPU and needs no kernel components installed | A program with admin rights can tear it down. I documented that as a limit, and the UI points the riskiest cases to a VM |
+| Local standard test account, disabled between sessions | Separates untrusted code from your profile using Windows permissions, instead of inventing custom isolation | Isolation still shares the desktop session; stronger separation stays optional until it's measured with more programs |
+| Network comes back only after cleanup passes | Exfiltration and second-stage downloads need the network; holding it until review cuts that path | If something can't be verified, the PC stays offline until someone decides. I added panic, an emergency exit and a documented manual recovery |
+| Interpreters blocked by name and hash with SRP | Hashes catch renamed copies, and the rules also apply to elevated processes | SRP is enforced in user mode, so a hostile process can disable it for itself. I treat it as a brake, not a wall; the wall is the cut network and the test account |
+| One executable for Free and Pro; protection is never paid | One binary keeps signing, testing and the installer simple, and charging for protection would have undercut the message | Pro can only charge for convenience and analysis. The service, panic and unlock never check the edition |
+| C# 5 and .NET Framework 4.7.2, no NuGet, compiled with csc | Runs on any Windows 10/11 with no runtime to install and zero third-party dependencies to audit | No modern libraries: 258 hand-written Win32 imports |
+
+## Security and privacy
+
+A tool that runs with admin rights and creates services, rules and accounts is a target in its own right, so I audited it as one.
+
+**Trust boundary.** Everything elevated SeBox acts on (requests, document maps, check results) lives in folders the test account can't write to. While designing the attack simulator I found five serious violations of that rule, including spoofable lock events and requests that made SeBox copy personal documents. I fixed all of them.
+
+**Safe privileged writes.** I wrote a module that checks every folder along the path, opens without following junctions or links, and keeps the target folder open while it writes. It closed two critical cases: restoring from quarantine could write into System32 through a junction, and setting permissions could propagate through a link.
+
+**Self-protection.** The watchdog service runs as SYSTEM from a protected copy, restarts if it's killed, and checks every 30 seconds that the copy hasn't changed.
+
+**Less obvious vectors.** SeBox also watches for poisoned dev environments, delayed exfiltration through cloud-synced folders, fake Windows password prompts, slow ransomware and credential-leaking shortcuts.
+
+**Honest about its limits.** A threat matrix marks each threat as measured on real Windows, covered by design, or not covered, and every session summary states what isn't covered.
+
+**Privacy.** SeBox sends no logs, downloads no code and opens no ports. VirusTotal shows up only as a hash link; no file is ever uploaded. The test account's password is encrypted with machine-scope DPAPI.
+
+## Quality and operations
+
+Unit tests cover the logic, but on a real PC what breaks are the boundaries between accounts, permissions and processes. So I built three levels of testing.
+
+- **Unit tests:** 150, run on every build. The build fails if the success marker doesn't show up.
+- **Attack simulator:** behaves like malware without being malware and tries 151 techniques across 13 fronts, among them network, credential theft, escape, persistence and attacks on SeBox itself. It never sends real data: it reads 16 bytes of someone else's file to prove access and counts keystrokes without recording them.
+- **Real Windows testing:** a hands-off acceptance robot that locks, attacks, panics and shuts down, plus sessions with real programs on a desktop PC.
+
+Around them sits continuous integration: GitHub Actions on Windows builds, runs the unit tests, packages the installer, and fails on secrets or certificates in the code or test binaries in the installer. A version tag runs the same path and also checks that the version matches in the four places it lives.
+
+## Status and next steps
+
+SeBox is built and works on real Windows, with green CI on the main branch. Code signing and pricing are being finalized. Trial and Pro versions are available on request: [request a trial or Pro version](mailto:carlosrnoguez@gmail.com?subject=SeBox%20trial%20%2F%20Pro).
+
+**Done.**
+
+- 2.4.0 on the main branch with green CI.
+- 2.4.1 in code, with the installer built and installed on a PC.
+- Real sessions on a desktop PC: programs opened by double-click ran in the test account and the firewall cut their network attempts.
+- Gaps from the 2.4.0 audit closed across several categories: network credentials, exposed local services, virtualization subsystems, document copying and fake windows.
+
+**Still to measure.**
+
+- A full attack-simulator run inside the test account.
+- Real malware samples in an isolated VM, with the procedure already written.
+- Part of the resource-exhaustion tests.
+
+**Being finalized.**
+
+- A code-signing certificate, so SmartScreen and antivirus tools trust an installer that creates services and rules.
+- The legal entity that will hold the product.
+- Pricing and payments for the Pro edition, along with the EULA and privacy policy.
+
+**Next technical version (2.5).** Per-account network filtering and a kernel-enforced application control policy during the session, first in audit mode.
+
+## What I learned
+
+**What passes in the lab proves nothing on a real PC.** The first versions compiled and passed every test, and on real Windows nothing actually ran isolated. Since then every claim the product makes carries its status: measured, by design, or pending.
+
+**To find the holes, attack your own system.** The five serious trust-boundary holes were found by the attack simulator, not by the unit tests.
+
+**When the platform pushes back, measure before you design.** The isolated terminal (a console that runs only approved commands inside the test account) had three possible designs. A short spike showed two of them didn't work on Windows, and the third came with extra controls to offset its cost.

@@ -1,0 +1,568 @@
+---
+/*
+ * Eight as a full-bleed "world": a calm sage and slate landscape, the
+ * headline in Fraunces, and two real phone screens floating at different
+ * depths. Used on the home (variant "home": the full block) and at the top
+ * of the Eight case study (variant "case": a shorter hero whose heading is
+ * the page's h1).
+ *
+ * The palette is fixed in both themes ([data-world='eight'] in tokens.css).
+ * Parallax: elements with data-depth move with scroll at their own rate,
+ * transform only (no layout shift); off under prefers-reduced-motion and
+ * without JS, where everything sits at rest.
+ */
+import type { CollectionEntry } from 'astro:content';
+import { Image } from 'astro:assets';
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+import { localizedPath, t } from '../../i18n/ui';
+import phoneHome from '../../assets/product/eight-home.png';
+import phoneChat from '../../assets/product/eight-chat.png';
+
+interface Props {
+  lang: Lang;
+  entry: CollectionEntry<'work'>;
+  variant?: 'home' | 'case';
+}
+
+const { lang, entry, variant = 'home' } = Astro.props;
+const { slug, title, tagline, summary, statusLabel, facts, disclaimer, website } = entry.data;
+const ui = t(lang);
+const w = ui.worlds.eight;
+const isCase = variant === 'case';
+const Heading = isCase ? 'h1' : 'h3';
+const titleId = isCase ? 'case-title' : `world-${slug}-title`;
+const caseHref = localizedPath(lang, `/work/${slug}/`);
+// "8 minutes. Someone listens." → one line per sentence.
+const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline];
+---
+
+<section
+  class:list={['world', 'eight', `eight--${variant}`]}
+  data-world="eight"
+  data-project="eight"
+  data-variant={variant}
+  aria-labelledby={isCase ? undefined : titleId}
+>
+  <div class="eight__sun" data-depth="-0.06" aria-hidden="true"></div>
+  <svg class="eight__hills" viewBox="0 0 1440 440" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+    <g data-depth="-0.10"><path fill="#5B7C99" opacity=".26" d="M0 214C170 156 300 126 470 152S770 244 940 196 1236 94 1440 142V440H0Z" /></g>
+    <g data-depth="-0.06"><path fill="#88A99E" opacity=".5" d="M0 272C190 226 336 204 524 238S846 320 1044 270 1300 212 1440 234V440H0Z" /></g>
+    <g data-depth="-0.03"><path fill="#88A99E" opacity=".9" d="M0 322C186 292 384 270 604 302S944 366 1164 332 1360 302 1440 308V440H0Z" /></g>
+    <g><path fill="#4F7468" d="M0 374C244 346 462 342 702 364S1122 406 1440 374V440H0Z" /></g>
+    <g><path fill="#1F2D38" opacity=".92" d="M0 420C300 406 622 402 922 414S1302 426 1440 416V440H0Z" /></g>
+  </svg>
+
+  <div class="container eight__inner">
+    <div class="eight__text">
+      {isCase && <slot name="before-title" />}
+      <Heading id={titleId} class="eight__title" transition:name={`project-${slug}`}>
+        <span class="eight__brand">
+          <svg viewBox="0 0 22 30" aria-hidden="true" focusable="false">
+            <g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="8.5" r="6.6" /><ellipse cx="11" cy="21.5" rx="8.4" ry="7.4" /></g>
+          </svg>
+          {title}<span class="sr-only">: </span>
+        </span>
+        <span class="eight__headline">{lines.map((l, i) => <>{i > 0 && ' '}<span>{l}</span></>)}</span>
+      </Heading>
+
+      {!isCase && <p class="eight__lede" data-text="lede">{summary}</p>}
+
+      <p class="eight__meta">
+        <span class="status" data-text="pill"><span class="status__dot" aria-hidden="true"></span>{statusLabel}</span>
+      </p>
+
+      {
+        !isCase && (
+          <ul class="eight__facts" role="list">
+            {facts.map((f) => (
+              <li data-fact data-text="fact">{f}</li>
+            ))}
+          </ul>
+        )
+      }
+
+      <div class="eight__actions">
+        {
+          !isCase && (
+            <a class="eight-cta" href={caseHref}>
+              {home[lang].readCaseStudy}
+              <span class="sr-only">: {title}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
+            </a>
+          )
+        }
+        <a class="eight-link" href={website} target="_blank" rel="noopener noreferrer" data-text="website">
+          {ui.common.visitWebsite}<span class="sr-only">: {title}{ui.common.opensInNewTab}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" /></svg>
+        </a>
+      </div>
+
+      {
+        disclaimer && (
+          <p class="eight__disclaimer" data-text="disclaimer">
+            <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false"><circle cx="9" cy="9" r="7.5" /><path d="M9 5v5M9 12.6v.4" /></svg>
+            {disclaimer}
+          </p>
+        )
+      }
+    </div>
+
+    <div class="eight__stage">
+      <div class="eight__phone eight__phone--back" data-depth="0.10">
+        <Image src={phoneChat} alt={w.chatAlt} widths={[168, 268, 338]} sizes="(min-width: 48rem) 268px, 168px" loading={isCase ? 'eager' : 'lazy'} decoding="async" />
+        <span class="eight__ground" aria-hidden="true"></span>
+      </div>
+      <div class="eight__phone eight__phone--front" data-depth="-0.07">
+        <Image
+          src={phoneHome}
+          alt={w.homeAlt}
+          widths={[200, 318, 368]}
+          sizes="(min-width: 48rem) 318px, 200px"
+          loading={isCase ? 'eager' : 'lazy'}
+          fetchpriority={isCase ? 'high' : 'auto'}
+          decoding="async"
+        />
+        <span class="eight__ground" aria-hidden="true"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  /*
+   * Depth parallax for every world on the page: each [data-depth] element
+   * moves by (distance of its world's centre from the viewport centre) ×
+   * depth, halved on narrow screens. Transform only: every world's rect is
+   * read first, then all transforms are written, so a frame never forces a
+   * second layout. Worlds get .is-parallax (which turns on will-change) only
+   * while this runs. Skipped entirely under prefers-reduced-motion.
+   */
+  function initParallax() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const worlds = [...document.querySelectorAll<HTMLElement>('[data-world]')]
+      .map((world) => ({ world, els: [...world.querySelectorAll<HTMLElement>('[data-depth]')] }))
+      .filter((w) => w.els.length);
+    if (!worlds.length) return;
+    worlds.forEach((w) => w.world.classList.add('is-parallax'));
+    let ticking = false;
+    const run = () => {
+      ticking = false;
+      const vh = innerHeight;
+      const k = innerWidth < 768 ? 0.5 : 1;
+      // Read…
+      const offsets = worlds.map(({ world }) => {
+        const r = world.getBoundingClientRect();
+        return r.bottom < -200 || r.top > vh + 200 ? null : r.top + r.height / 2 - vh / 2;
+      });
+      // …then write.
+      worlds.forEach(({ els }, i) => {
+        const off = offsets[i];
+        if (off === null) return;
+        for (const el of els) {
+          el.style.transform = `translate3d(0, ${(off * Number(el.dataset.depth) * k).toFixed(1)}px, 0)`;
+        }
+      });
+    };
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(run);
+      }
+    };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    run();
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        removeEventListener('scroll', onScroll);
+        removeEventListener('resize', onScroll);
+        worlds.forEach((w) => w.world.classList.remove('is-parallax'));
+      },
+      { once: true },
+    );
+  }
+  document.addEventListener('astro:page-load', initParallax);
+</script>
+
+<style>
+  .eight {
+    position: relative;
+    overflow: clip;
+    isolation: isolate;
+    background-image: linear-gradient(180deg, var(--eight-sky-top) 0%, var(--eight-canvas) 38%, var(--eight-sky-bottom) 100%);
+  }
+
+  /* ---------- Landscape ---------- */
+  .eight__sun {
+    position: absolute;
+    z-index: -2;
+    inset-block-start: clamp(3rem, 2rem + 4vw, 6rem);
+    inset-inline-end: 8%;
+    inline-size: clamp(6.5rem, 4rem + 8vw, 10.5rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 38%, #fff 0%, #e3e9e6 70%);
+    box-shadow: 0 0 120px 40px rgb(255 255 255 / 0.7);
+  }
+
+  .eight__hills {
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: var(--hills-h, 27.5rem);
+  }
+
+  /* Layers are promoted only while the parallax script runs. */
+  .eight.is-parallax [data-depth] {
+    will-change: transform;
+  }
+
+  /* ---------- Layout ---------- */
+  .eight__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    gap: var(--space-l);
+    padding-block: var(--space-3xl) 0;
+  }
+
+  .eight__text {
+    /* Text ends above the hills: the landscape stays free of copy. */
+    padding-block-end: calc(var(--hills-h, 27.5rem) * 0.74);
+  }
+
+  .eight--home {
+    --hills-h: 27.5rem;
+  }
+
+  /* ---------- Type ---------- */
+  .eight__title {
+    font-family: var(--font-eight);
+    font-weight: 400;
+    color: var(--eight-ink);
+    letter-spacing: normal;
+    line-height: 1;
+  }
+
+  .eight__brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
+    letter-spacing: -0.01em;
+  }
+
+  .eight__brand svg {
+    inline-size: 1.25rem;
+    block-size: 1.75rem;
+  }
+
+  .eight__headline {
+    display: block;
+    margin-block-start: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    font-size: clamp(2.875rem, 1.2rem + 5vw, 5.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.03em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  .eight__headline > span {
+    display: block;
+  }
+
+  .eight__lede {
+    margin-block-start: var(--space-m);
+    max-inline-size: 40ch;
+    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.1875rem);
+    line-height: 1.55;
+    color: var(--eight-text-2);
+  }
+
+  .eight__meta {
+    margin-block-start: var(--space-m);
+  }
+
+  .eight .status {
+    background: var(--eight-pill);
+    color: var(--eight-on-pill);
+    padding: 0.45em 1em 0.45em 0.85em;
+  }
+
+  .status__dot {
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* Three plain-language achievements, one per line: Fraunces on sage
+     hairlines, read like a short list of what's true about the product. */
+  .eight__facts {
+    display: grid;
+    margin: var(--space-l) 0 0;
+    padding: 0;
+    list-style: none;
+    max-inline-size: 30rem;
+    border-block-end: 1px solid rgb(136 169 158 / 0.55);
+  }
+
+  .eight__facts li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-block: 0.625rem;
+    border-block-start: 1px solid rgb(136 169 158 / 0.55);
+    font-family: var(--font-eight);
+    font-size: clamp(1.125rem, 1rem + 0.4vw, 1.3125rem);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--eight-ink);
+  }
+
+  .eight__facts li::before {
+    content: '';
+    flex: none;
+    inline-size: 0.4375rem;
+    block-size: 0.4375rem;
+    border-radius: 50%;
+    background: var(--eight-sage-deep);
+    translate: 0 -0.15em;
+  }
+
+  .eight__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-m);
+    margin-block-start: var(--space-l);
+  }
+
+  .eight__disclaimer {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin-block-start: var(--space-m);
+    font-size: var(--step--1);
+    color: var(--eight-text-2);
+  }
+
+  .eight__disclaimer svg {
+    flex: none;
+    inline-size: 18px;
+    block-size: 18px;
+    fill: none;
+    stroke: var(--eight-sage-deep);
+    stroke-width: 1.5;
+  }
+
+  /* ---------- Links: the case study is the one filled pill ---------- */
+  .eight-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-block-size: 3rem;
+    padding: 0.875rem 1.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--eight-ink);
+    color: var(--eight-canvas);
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--dur-mid) var(--ease-out);
+  }
+
+  .eight-cta:hover {
+    background: var(--eight-sage-deep);
+  }
+
+  .eight-cta svg,
+  .eight-link svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    transition: translate var(--dur-fast) var(--ease-out);
+  }
+
+  .eight-cta:hover svg {
+    translate: 3px 0;
+  }
+
+  .eight-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.75rem;
+    color: var(--eight-ink);
+    font-weight: 600;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  .eight-link svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+  }
+
+  .eight-link:hover svg {
+    translate: 2px -2px;
+  }
+
+  .eight-cta:focus-visible,
+  .eight-link:focus-visible {
+    border-radius: var(--radius-pill);
+  }
+
+  /* ---------- Phones ---------- */
+  .eight__stage {
+    position: relative;
+    min-block-size: 47.5rem;
+  }
+
+  .eight__phone {
+    position: absolute;
+  }
+
+  .eight__phone img {
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  .eight__phone--back {
+    z-index: 1;
+    inline-size: 16.75rem;
+    inset-inline-start: -2%;
+    inset-block-start: 4.5rem;
+  }
+
+  .eight__phone--back img {
+    filter: drop-shadow(0 30px 30px rgb(var(--eight-shadow) / 0.16)) drop-shadow(0 8px 10px rgb(var(--eight-shadow) / 0.1)) saturate(0.95);
+  }
+
+  .eight__phone--front {
+    z-index: 2;
+    inline-size: 19.875rem;
+    inset-inline-start: 44%;
+    inset-block-start: 9.5rem;
+  }
+
+  .eight__phone--front img {
+    filter: drop-shadow(0 60px 50px rgb(var(--eight-shadow) / 0.26)) drop-shadow(0 16px 18px rgb(var(--eight-shadow) / 0.16)) drop-shadow(0 2px 3px rgb(var(--eight-shadow) / 0.2));
+  }
+
+  .eight__ground {
+    position: absolute;
+    z-index: -1;
+    inset-inline: 10%;
+    inset-block-end: -1.625rem;
+    block-size: 1.875rem;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgb(20 32 40 / 0.35), transparent 70%);
+    filter: blur(6px);
+  }
+
+  /* ---------- Case variant: a shorter hero ---------- */
+  .eight--case {
+    --hills-h: 20rem;
+  }
+
+  .eight--case .eight__inner {
+    padding-block-start: var(--space-xl);
+  }
+
+  .eight--case .eight__stage {
+    min-block-size: 36rem;
+  }
+
+  .eight--case .eight__phone--back {
+    inline-size: 13.5rem;
+    inset-block-start: 3rem;
+  }
+
+  .eight--case .eight__phone--front {
+    inline-size: 16rem;
+    inset-block-start: 6.5rem;
+  }
+
+  /* The case text column is longer (back link, disclaimer): it ends above
+     the highest crest of the back hill, so no copy sits on the landscape. */
+  .eight--case .eight__text {
+    padding-block-end: calc(var(--hills-h) * 0.95);
+  }
+
+  .eight--case .eight__actions {
+    margin-block-start: var(--space-m);
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 68.75rem) {
+    .eight__inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .eight__text,
+    .eight--case .eight__text {
+      padding-block-end: 0;
+    }
+
+    .eight__stage {
+      min-block-size: 40rem;
+    }
+
+    .eight__phone--back {
+      inset-inline-start: calc(50% - 18.75rem);
+    }
+
+    .eight__phone--front {
+      inset-inline-start: calc(50% - 3.75rem);
+      inset-block-start: 5rem;
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .eight--home,
+    .eight--case {
+      --hills-h: 18.75rem;
+    }
+
+    .eight__inner {
+      padding-block-start: var(--space-2xl);
+    }
+
+    .eight__stage,
+    .eight--case .eight__stage {
+      min-block-size: 36rem;
+      margin-block-start: var(--space-l);
+      margin-inline: calc(var(--gutter) * -1);
+    }
+
+    /* The back phone sits further left so its chat bubbles clear the
+       front phone. */
+    .eight__phone--back,
+    .eight--case .eight__phone--back {
+      inline-size: 10.5rem;
+      inset-inline-start: calc(50% - 10.75rem);
+      inset-block-start: 1.25rem;
+    }
+
+    .eight__phone--front,
+    .eight--case .eight__phone--front {
+      inline-size: 12.5rem;
+      inset-inline-start: calc(50% - 1.25rem);
+      inset-block-start: 4.75rem;
+    }
+
+    /* The sun sits behind the phones, clear of the copy above them. */
+    .eight__sun {
+      inset-block-start: auto;
+      inset-block-end: 25rem;
+      inset-inline-end: 5%;
+      inline-size: 6rem;
+    }
+  }
+</style>

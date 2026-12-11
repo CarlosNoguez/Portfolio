@@ -1,0 +1,75 @@
+---
+import type { Lang } from '../i18n/ui';
+import { assetPath, contact, t } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+  /** compact: copyright only (the home, whose contact section has the links). */
+  variant?: 'full' | 'compact';
+}
+
+const { lang, variant = 'full' } = Astro.props;
+const { footer } = t(lang);
+---
+
+<footer class="site-footer" transition:animate="none" data-footer={variant}>
+  <div class="container site-footer__inner">
+    {
+      variant === 'full' && (
+        <nav aria-label={footer.contactNavLabel}>
+          <ul class="site-footer__links">
+            <li><a href={`mailto:${contact.email}`}>{contact.email}</a></li>
+            <li><a href={contact.linkedin} rel="me">{footer.linkedin}</a></li>
+            <li><a href={contact.github} rel="me">{footer.github}</a></li>
+            <li><a href={assetPath(contact.cvFile)} type="application/pdf">{footer.cv}</a></li>
+          </ul>
+        </nav>
+      )
+    }
+    <p class="site-footer__copy">{footer.copyright}</p>
+  </div>
+</footer>
+
+<style>
+  /* Quiet close: a hairline inside the content column, then the contact
+     links in ink and the copyright in grey, all at the small UI size. */
+  .site-footer {
+    margin-block-start: var(--section-gap);
+    color: var(--muted);
+    font-size: var(--step--1);
+  }
+
+  .site-footer__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-s) var(--space-l);
+    padding-block: 0 var(--space-xl);
+  }
+
+  .site-footer__inner::before {
+    content: '';
+    flex-basis: 100%;
+    border-block-start: var(--hairline) solid var(--rule);
+    margin-block-end: var(--space-m);
+  }
+
+  .site-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2xs) var(--space-l);
+    padding: 0;
+    list-style: none;
+  }
+
+  /* Links keep the global hairline underline (35% of ink, full on hover),
+     the same as every other link in the shell. */
+  .site-footer__links a {
+    color: var(--fg);
+  }
+
+  .site-footer__copy {
+    font-variant-numeric: tabular-nums;
+  }
+</style>

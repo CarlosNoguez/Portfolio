@@ -1,0 +1,53 @@
+---
+/**
+ * Replaces markdown <table> in the case-study MDX (components map). Wraps the
+ * table in a scroll box, so it scrolls inside its own container on narrow
+ * screens. The table keeps its native display and header semantics.
+ *
+ * The box is a labelled, focusable region only while it actually overflows
+ * (so keyboard users can scroll it); a ResizeObserver adds or removes
+ * role/tabindex/aria-label as the width changes. Without JS the server
+ * markup keeps the region attributes, the safe default.
+ *
+ * Label: the heading of the decisions section, which CasePage puts in
+ * Astro.locals before rendering; any other page gets a plain "Table".
+ */
+import { stripLangPath } from '../../i18n/ui';
+
+const { lang } = stripLangPath(Astro.url.pathname);
+const label = Astro.locals.caseTableLabel ?? { en: 'Table', es: 'Tabla' }[lang];
+---
+
+<div class="table-scroll" role="region" tabindex="0" aria-label={label} data-label={label}>
+  <table {...Astro.props}><slot /></table>
+</div>
+
+<script>
+  let ro: ResizeObserver | undefined;
+
+  function sync(box: HTMLElement) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      box.setAttribute('role', 'region');
+      box.setAttribute('tabindex', '0');
+      box.setAttribute('aria-label', box.dataset.label ?? '');
+    } else {
+      box.removeAttribute('role');
+      box.removeAttribute('tabindex');
+      box.removeAttribute('aria-label');
+    }
+  }
+
+  function init() {
+    ro?.disconnect();
+    const boxes = [...document.querySelectorAll<HTMLElement>('.table-scroll')];
+    if (!boxes.length) return;
+    ro = new ResizeObserver((entries) => entries.forEach((e) => sync(e.target as HTMLElement)));
+    boxes.forEach((b) => {
+      sync(b);
+      ro!.observe(b);
+    });
+  }
+
+  document.addEventListener('astro:page-load', init);
+  document.addEventListener('astro:before-swap', () => ro?.disconnect());
+</script>

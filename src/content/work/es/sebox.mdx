@@ -1,0 +1,161 @@
+---
+slug: sebox
+lang: es
+title: SeBox
+tagline: Contención reversible para probar software dudoso en Windows.
+summary: SeBox permite probar software dudoso en una PC con Windows sin VM ni driver de kernel. Lo diseñé y construí de punta a punta, del motor en Win32 al instalador.
+status: available-on-request
+statusLabel: "Prueba y Pro a pedido"
+order: 2
+ownership: [problem, product, architecture, backend, client, security, release]
+glance:
+  - label: Rol
+    value: Owner y único desarrollador, del producto a la entrega
+  - label: Plataforma
+    value: Escritorio, Windows 10 (1809+) y Windows 11
+  - label: Stack
+    value: C# 5, .NET Framework 4.7.2, WinForms, Win32 por P/Invoke, servicio de Windows, Inno Setup, GitHub Actions
+  - label: Tamaño
+    value: 8 proyectos y unas 58.700 líneas de C#
+  - label: Ritmo
+    value: 22 versiones en unas cinco semanas
+  - label: Estado
+    value: Terminado y funcionando en Windows real, con CI verde. Versiones de prueba y Pro a pedido
+facts:
+  - "151 técnicas de ataque probadas"
+  - "22 versiones en 5 semanas"
+  - "Funciona en Windows Home, sin máquina virtual"
+website: https://carlosnoguez.github.io/sebox-web/
+cta:
+  label: "Pedir la versión de prueba o Pro"
+  href: "mailto:carlosrnoguez@gmail.com?subject=SeBox%20prueba%20%2F%20Pro"
+seoDescription: "Case study de SeBox: contención en modo usuario para probar software dudoso en Windows, sin VM ni kernel. Motor en C# sobre Win32, atacante simulado propio y CI."
+---
+
+## El problema
+
+Para abrir un instalador, un plugin o una planilla con macros de origen dudoso no hay término medio entre "abrirlo y rezar" y "armar una máquina virtual".
+
+- **Un antivirus** decide por firmas si algo es malicioso. Si no lo reconoce, el programa corre con todos los permisos de la persona.
+- **Windows Sandbox** solo existe en Pro, Enterprise y Education, necesita virtualización y al cerrarse borra todo sin explicar qué pasó.
+- **Las sandboxes con driver de kernel** instalan componentes de bajo nivel que pueden chocar con otros programas.
+- **Congelar el disco** vuelve todo atrás al reiniciar, incluido lo que se quería conservar.
+- **Las sandboxes en la nube** obligan a subir el archivo a un tercero.
+
+El desafío no era bloquear. Era contener un programa en la PC real, en modo usuario y en Windows Home, sin romper el resto del escritorio, y después explicarle a una persona no técnica qué hizo y qué conviene conservar. Todo sin que la herramienta se conecte a ningún lado, porque una herramienta de privacidad que manda datos se contradice.
+
+## La solución
+
+SeBox convierte la prueba en una sesión con principio y fin: se bloquea, se prueba y se desbloquea, y la red no vuelve hasta que lo que quedó está revisado.
+
+1. **Compatibilidad.** La primera vez, SeBox revisa el equipo con pruebas funcionales reales, como una regla de firewall que tiene que cortar de verdad una conexión, y da un veredicto: apto, apto con avisos o no apto.
+2. **Bloquear.** Corta la red entrante y saliente, bloquea más de 60 intérpretes y herramientas del sistema que podrían desarmar el bloqueo, crea un punto de recuperación de los discos y saca una foto del sistema.
+3. **Probar.** La PC se usa como siempre. Lo que se abre fuera de los programas instalados se reabre solo en una cuenta de prueba que no puede leer el perfil personal. Un servicio SYSTEM repone cada 3 segundos las reglas que algo intente borrar.
+4. **Desbloquear.** Cierra los procesos de la prueba, cancela tareas, servicios, transferencias BITS y ganchos de arranque nuevos, y muestra un resumen con señales de peligro. Lo ejecutable nuevo va a cuarentena por defecto.
+5. **Volver a la red.** Solo si todo lo anterior quedó resuelto. Si algo no se pudo verificar, la red sigue cerrada y aparece la lista de pendientes.
+6. **Pánico.** Un botón, un atajo o el ícono de la bandeja cierra todo desde su propio proceso, y solo abre la red si el chequeo pasa.
+
+El diseño apunta a que una persona no técnica sepa en cada momento si está protegida y qué tiene que decidir. Todo gira alrededor de dos botones, Bloquear y Desbloquear, con el pánico siempre visible. La versión 1.5 pedía elegir entre tres modos de aislamiento; desde la 1.6 SeBox decide solo: lo no instalado se aísla. El resumen agrupa los archivos por programa y fabricante en vez de listar carpetas.
+
+## Qué no es
+
+- **No es un antivirus.** No decide si algo es malicioso. Que SeBox no haya visto nada no prueba que algo sea seguro, y el resumen lo dice siempre.
+- **No es una máquina virtual ni usa kernel.** Corre en modo usuario, y por eso funciona en Windows Home con la GPU real.
+- **No promete seguridad total.** La frase del producto es "reduce el riesgo, no lo elimina". Saqué textos tranquilizadores como "puede desbloquear tranquilo", porque una falsa confianza es peor que no tener herramienta.
+- **No borra nada sin pasar por cuarentena** y nunca toca archivos de Windows. Lo más fuerte que hace con un archivo es moverlo.
+- **No se conecta a nada.** Sin telemetría, sin actualización automática y sin cuenta. La única conexión que inicia es una prueba TCP sin datos para comprobar el corte de red.
+
+Esos límites fueron una decisión de producto: prometer pocas cosas y poder demostrar cada una. Seis promesas concretas reemplazaron a un "seguro" que ninguna herramienta en modo usuario puede cumplir.
+
+## Mi rol
+
+Hice todo el ciclo solo: tomé un problema difuso ("quiero probar cosas sin arriesgar la PC") y lo convertí en un producto terminado con límites claros, pruebas de ataque y un plan concreto de distribución.
+
+- **Producto.** Definí para quién es (personas con Windows Home, oficinas, desarrolladores que abren proyectos de código desconocidos) y para quién no. Escribí las seis promesas y diseñé las ediciones Free y Pro con una regla: la protección nunca se cobra.
+- **Arquitectura.** Separé interfaz, motor, servicio vigilante y herramientas de prueba en 8 proyectos, con una regla de confianza central: todo lo que SeBox elevado obedece tiene que estar donde la cuenta de prueba no puede escribir.
+- **Motor y sistema.** Implementé la contención sobre APIs de Windows: directivas de restricción de software, firewall, Job Objects, tokens y cuentas locales, instantáneas VSS, diario USN de NTFS, ETW, Authenticode y DPAPI.
+- **Escritorio.** 14 pantallas en WinForms, en español e inglés, con tema claro, tema oscuro y soporte de contraste alto.
+- **Seguridad.** Una auditoría completa en cinco áreas, con seguimiento y cierre, y un atacante simulado para buscar huecos en la PC real.
+- **Infra y entrega.** Build sin Visual Studio, instalador, CI en Windows y versiones chicas, cada una usable de punta a punta: 22 en unas cinco semanas.
+
+Escribí la especificación, la arquitectura y los criterios de aceptación, y orquesté agentes de IA que aceleraron la implementación, las pruebas y la revisión. Las decisiones fueron mías.
+
+Es el trabajo de un Forward Deployed Engineer: entrar en un entorno real y hostil (una PC con su Windows, sus permisos y su antivirus), entender la restricción que manda (sin kernel, sin red, sin VM) y entregar algo que funciona ahí, medido en el lugar y no solo en el laboratorio.
+
+## Arquitectura
+
+<ArchitectureDiagram />
+
+La cuenta de prueba ejecuta lo dudoso, pero no puede escribir donde viven las órdenes, el estado y la copia de SeBox. El servicio SYSTEM repone cada regla de Windows que algo intente borrar.
+
+## Decisiones clave
+
+Cada decisión ganó algo a cambio de algo. Estas son las que más pesaron.
+
+| Decisión | Por qué | Trade-off |
+| --- | --- | --- |
+| Contención en modo usuario, sin driver ni hipervisor | Funciona en Windows Home, usa la GPU real y no exige instalar componentes de kernel | Un programa con permisos de administrador puede desarmarla. Lo documenté como límite y la interfaz deriva lo más riesgoso a una VM |
+| Cuenta de prueba local y estándar, deshabilitada entre sesiones | Separa lo dudoso del perfil personal con los permisos de Windows, sin inventar un aislamiento propio | El aislamiento todavía comparte la sesión de escritorio; una separación más fuerte queda opcional hasta medirla con más programas |
+| La red vuelve solo si la limpieza pasa | La exfiltración y la descarga de una segunda etapa necesitan red; retenerla hasta revisar corta ese camino | Si algo no se puede verificar, la PC queda sin red hasta que alguien decida. Agregué pánico, salida de emergencia y recuperación manual documentada |
+| Bloqueo de intérpretes por nombre y por hash con SRP | El hash atrapa copias renombradas, y las reglas aplican también a procesos elevados | SRP se aplica en modo usuario y un proceso hostil puede anularlo para sí. Lo trato como freno, no como barrera; la barrera es la red cortada y la cuenta de prueba |
+| Un solo ejecutable para Free y Pro; la protección nunca se cobra | Un solo binario simplifica firma, pruebas e instalador, y cobrar por protección le quitaba credibilidad al mensaje | Pro solo puede cobrar por comodidad y análisis. El servicio, el pánico y el desbloqueo no consultan la edición |
+| C# 5 y .NET Framework 4.7.2 sin NuGet, compilado con csc | Corre en cualquier Windows 10/11 sin instalar runtimes, con cero dependencias de terceros que auditar | Sin librerías modernas: 258 importaciones de Win32 escritas a mano |
+
+## Seguridad y privacidad
+
+Una herramienta que corre con privilegios de administrador y crea servicios, reglas y cuentas es en sí misma un blanco, así que la audité como tal.
+
+**Frontera de confianza.** Lo que SeBox elevado obedece (pedidos, mapas de documentos, resultados de comprobación) vive en carpetas donde la cuenta de prueba no escribe. Al diseñar el atacante simulado encontré cinco violaciones graves de esa regla, entre ellas eventos de bloqueo falsificables y pedidos que hacían que SeBox copiara documentos personales. Las corregí todas.
+
+**Escrituras privilegiadas seguras.** Escribí un módulo que revisa cada carpeta de la ruta, abre sin seguir uniones ni enlaces y mantiene abierta la carpeta destino mientras escribe. Cerró dos casos críticos: restaurar desde la cuarentena podía escribir en System32 a través de una unión, y poner permisos podía propagarse por un enlace.
+
+**Autoprotección.** El servicio vigilante corre como SYSTEM desde una copia protegida, se reinicia si lo terminan y comprueba cada 30 segundos que esa copia no cambió.
+
+**Vectores no obvios.** SeBox también vigila entornos de programación envenenados, exfiltración diferida por carpetas sincronizadas con la nube, ventanas falsas de Windows que piden la contraseña, ransomware lento y accesos directos que filtran credenciales.
+
+**Honestidad sobre los límites.** Una matriz de amenazas marca cada una como medida en Windows real, cubierta por diseño o no cubierta, y el resumen de cada sesión dice qué no está cubierto.
+
+**Privacidad.** SeBox no envía registros, no descarga código y no abre puertos. VirusTotal aparece solo como enlace por huella: nunca se sube un archivo. La contraseña de la cuenta de prueba se guarda cifrada con DPAPI de equipo.
+
+## Calidad y operación
+
+Las pruebas unitarias cubren la lógica, pero en la PC real lo que falla son las fronteras entre cuentas, permisos y procesos. Por eso armé tres niveles de prueba.
+
+- **Pruebas unitarias:** 150, que corren en cada build. El build falla si no aparece la marca de éxito.
+- **Atacante simulado:** se porta como un programa dañino sin serlo y prueba 151 técnicas en 13 frentes, entre ellos red, robo de credenciales, escape, persistencia y ataques contra el propio SeBox. Nunca envía datos reales: lee 16 bytes de un archivo ajeno para demostrar acceso y cuenta teclas sin registrarlas.
+- **Pruebas en Windows real:** un robot de aceptación sin intervención que bloquea, ataca, activa el pánico y cierra, más sesiones con programas reales en una PC de escritorio.
+
+Alrededor está la integración continua: GitHub Actions en Windows compila, corre las pruebas unitarias, arma el instalador y falla si encuentra secretos o certificados en el código, o binarios de prueba en el instalador. Una etiqueta de versión dispara el mismo camino y además comprueba que la versión coincida en los cuatro lugares donde vive.
+
+## Estado y próximos pasos
+
+SeBox está terminado y funciona en Windows real, con CI verde en la rama principal. La firma de código y los precios se están terminando de definir. Las versiones de prueba y Pro están disponibles a pedido: [pedir la versión de prueba o Pro](mailto:carlosrnoguez@gmail.com?subject=SeBox%20prueba%20%2F%20Pro).
+
+**Hecho.**
+
+- 2.4.0 en la rama principal con CI verde.
+- 2.4.1 en código, con instalador generado e instalado en una PC.
+- Sesiones reales en una PC de escritorio: los programas abiertos con doble clic corrieron en la cuenta de prueba y el firewall cortó sus intentos de red.
+- Huecos de la auditoría 2.4.0 cerrados en varias categorías: credenciales de red, servicios locales expuestos, subsistemas de virtualización, copia de documentos y ventanas falsas.
+
+**Falta medir.**
+
+- La corrida completa del atacante simulado en la cuenta de prueba.
+- Muestras de malware real en una VM aislada, con el procedimiento ya escrito.
+- Parte de las pruebas de sobrecarga.
+
+**En proceso de cierre.**
+
+- Certificado de firma de código, para que SmartScreen y los antivirus confíen en un instalador que crea servicios y reglas.
+- El titular legal del producto.
+- Precios y medio de pago para la edición Pro, junto con el EULA y la política de privacidad.
+
+**Siguiente versión técnica (2.5).** Filtro de red por cuenta y una política de control de aplicaciones aplicada por el kernel durante la sesión, primero en modo auditoría.
+
+## Aprendizajes
+
+**Lo que pasa en el laboratorio no prueba nada en la PC real.** Las primeras versiones compilaban y pasaban todas las pruebas, y en Windows real nada corría aislado. Desde entonces cada afirmación del producto lleva su estado: medida, por diseño o pendiente.
+
+**Para encontrar huecos hay que atacar el propio sistema.** Los cinco huecos graves de la frontera de confianza los encontró el atacante simulado, no las pruebas unitarias.
+
+**Cuando la plataforma no deja, se mide antes de diseñar.** La terminal aislada (una consola que solo corre comandos aprobados dentro de la cuenta de prueba) tenía tres diseños posibles. Un spike corto mostró que dos no funcionaban en Windows, y el tercero vino con controles extra para compensar su costo.

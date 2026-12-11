@@ -1,0 +1,82 @@
+---
+/*
+ * The home page body, shared by / and /es/. Order: hero → personal projects
+ * (Eight and SeBox as full-bleed worlds) → how I work → experience → stack
+ * → contact.
+ */
+import { getCollection } from 'astro:content';
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+import Hero from './Hero.astro';
+import HowIWork from './HowIWork.astro';
+import Experience from './Experience.astro';
+import Stack from './Stack.astro';
+import Contact from './Contact.astro';
+import EightWorld from '../worlds/EightWorld.astro';
+import SeboxWorld from '../worlds/SeboxWorld.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang];
+const work = (await getCollection('work', (e) => e.data.lang === lang)).sort((a, b) => a.data.order - b.data.order);
+---
+
+<Hero lang={lang} />
+
+<section class="work" id="projects" aria-labelledby="work-heading">
+  <div class="container">
+    <div class="work__head">
+      <h2 id="work-heading" class="section-title">{s.projectsHeading}</h2>
+      <p class="work__intro">{s.projectsIntro}</p>
+    </div>
+  </div>
+  {
+    work.map((entry) =>
+      entry.data.slug === 'eight' ? (
+        <EightWorld lang={lang} entry={entry} variant="home" />
+      ) : (
+        <SeboxWorld lang={lang} entry={entry} variant="home" />
+      ),
+    )
+  }
+</section>
+
+<HowIWork lang={lang} />
+<Experience lang={lang} />
+<Stack lang={lang} />
+<Contact lang={lang} />
+
+<style>
+  /* The projects head: a hairline, the heading on the left and one quiet
+     sentence answering it from the right. */
+  .work__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: var(--space-s) var(--space-l);
+    padding-block: clamp(3.5rem, 2.5rem + 3vw, 4.5rem) clamp(2.75rem, 2rem + 2.5vw, 4rem);
+    border-block-start: var(--hairline) solid var(--rule);
+  }
+
+  .work__intro {
+    max-inline-size: 36ch;
+    color: var(--muted);
+  }
+
+  /* Section headings: Instrument 600, large and tight, the shell's voice. */
+  :global(.section-title) {
+    font-size: var(--display-3);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: var(--tracking-display);
+  }
+
+  /* Rhythm between the home's text sections. */
+  :global(.section) {
+    margin-block-start: var(--section-gap);
+  }
+</style>

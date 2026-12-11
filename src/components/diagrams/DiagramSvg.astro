@@ -1,0 +1,131 @@
+---
+/**
+ * Renders one layout variant of an architecture diagram from a DiagramSpec.
+ * Draw order (and animation stagger) follows the order of boxes and edges.
+ */
+import type { Box, DiagramSpec, Edge, Point } from './geometry';
+import { arrowHead, blockBar, pathOf, trimEnd } from './geometry';
+
+interface Props {
+  spec: DiagramSpec;
+  variant: 'wide' | 'narrow';
+  idBase: string;
+  title: string;
+  desc: string;
+  /** Free-standing edge labels (centred on x, default the middle of the diagram). */
+  notes?: readonly { text: string; y: number; x?: number }[];
+}
+
+const { spec, variant, idBase, title, desc, notes = [] } = Astro.props;
+const titleId = `${idBase}-${variant}-title`;
+const descId = `${idBase}-${variant}-desc`;
+
+// Stagger: boxes 0–450ms, edges 300–700ms (each draws for 450ms) ⇒ all done by ≈1.15s.
+const spread = (i: number, n: number, from: number, to: number) =>
+  Math.round(n <= 1 ? from : from + ((to - from) * i) / (n - 1));
+
+const HEAD = 9;
+
+const lines = (sub: Box['sub']) => (sub === undefined ? [] : typeof sub === 'string' ? [sub] : [...sub]);
+
+function textLayout(b: Box) {
+  switch (b.kind) {
+    case 'chip':
+      return lines(b.sub).length && b.inlineSub === undefined
+        ? { tx: b.x + 12, ty: b.y + 22, step: 18, first: 19 }
+        : { tx: b.x + 12, ty: b.y + b.h / 2 + 5, step: 18, first: 0 };
+    case 'group':
+    case 'band':
+      return { tx: b.x + 18, ty: b.y + 31, step: 19, first: 22 };
+    default:
+      return { tx: b.x + 16, ty: b.y + 30, step: 19, first: 22 };
+  }
+}
+
+function edgeParts(e: Edge) {
+  const end = e.end ?? 'arrow';
+  const pts = e.points as Point[];
+  const n = pts.length;
+  let line = pts;
+  if (end === 'arrow') line = trimEnd(line, HEAD - 1);
+  if (e.start) line = trimEnd([...line].reverse(), HEAD - 1).reverse();
+  const marks: string[] = [];
+  if (end === 'arrow') marks.push(arrowHead(pts[n - 2], pts[n - 1], HEAD));
+  if (end === 'block') marks.push(blockBar(pts[n - 2], pts[n - 1], HEAD));
+  if (e.start) marks.push(arrowHead(pts[1], pts[0], HEAD));
+  return { d: pathOf(line), marks, blockMark: end === 'block' };
+}
+---
+
+<svg
+  class:list={['arch-svg', `arch-svg--${variant}`]}
+  viewBox={`0 0 ${spec.width} ${spec.height}`}
+  role="img"
+  aria-labelledby={titleId}
+  aria-describedby={descId}
+  data-variant={variant}
+>
+  <title id={titleId}>{title}</title>
+  <desc id={descId}>{desc}</desc>
+
+  {
+    spec.boxes.map((b, i) => {
+      const { tx, ty, step, first } = textLayout(b);
+      const subs = lines(b.sub);
+      return (
+        <g class:list={['arch-node', `arch-node--${b.kind}`]} style={`--d:${spread(i, spec.boxes.length, 0, 450)}ms`}>
+          <rect
+            x={b.x}
+            y={b.y}
+            width={b.w}
+            height={b.h}
+            rx={b.kind === 'chip' ? 4 : b.kind === 'band' ? 14 : 10}
+          />
+          <text class="arch-title" x={tx} y={ty}>
+            {b.title}
+          </text>
+          {subs.map((s, j) => (
+            <text class="arch-sub" x={b.inlineSub === undefined ? tx : b.x + b.inlineSub} y={ty + first + j * step}>
+              {s}
+            </text>
+          ))}
+        </g>
+      );
+    })
+  }
+
+  {
+    spec.edges.map((e, i) => {
+      const { d, marks, blockMark } = edgeParts(e);
+      const delay = spread(i, spec.edges.length, 300, 700);
+      return (
+        <g
+          class:list={['arch-edge', { 'arch-edge--dashed': e.dashed, 'arch-edge--accent': e.accent }]}
+          style={`--d:${delay}ms`}
+        >
+          <path class="arch-line" d={d} pathLength={e.dashed ? undefined : 1} />
+          {marks.map((m) => (
+            <path class:list={['arch-mark', { 'arch-mark--bar': blockMark }]} d={m} />
+          ))}
+          {e.label && (
+            <text class="arch-label" x={e.label.x} y={e.label.y} text-anchor={e.label.anchor ?? 'middle'}>
+              {e.label.text}
+            </text>
+          )}
+        </g>
+      );
+    })
+  }
+
+  {
+    notes.length > 0 && (
+      <g class="arch-edge arch-edge--notes" style="--d:300ms">
+        {notes.map((n) => (
+          <text class="arch-label" x={n.x ?? spec.width / 2} y={n.y} text-anchor="middle">
+            {n.text}
+          </text>
+        ))}
+      </g>
+    )
+  }
+</svg>

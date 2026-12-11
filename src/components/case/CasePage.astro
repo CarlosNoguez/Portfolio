@@ -1,0 +1,660 @@
+---
+/*
+ * A case study page, shared by /work/<slug>/ and /es/work/<slug>/.
+ *
+ * Top: the project's world in its "case" variant (EightWorld / SeboxWorld).
+ * Its heading is the page's one h1 (#case-title, transition:name
+ * "project-<slug>", the same name as the home world heading, so the title
+ * morphs on navigation). The world also carries the status pill, the
+ * website link, the SeBox trial / Pro CTA and the Eight disclaimer; the back
+ * link goes in its "before-title" slot.
+ *
+ * Then the calm shell: an intro (summary, the three facts, the glance
+ * grid), the body (the ownership line as a section index: a sticky rail on
+ * desktop, a compact sticky bar on mobile, beside the MDX prose), and a
+ * large "next case study" card drawn in the next project's world.
+ */
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import OwnershipLine from '../OwnershipLine.astro';
+import EightWorld from '../worlds/EightWorld.astro';
+import SeboxWorld from '../worlds/SeboxWorld.astro';
+import Glance from './Glance.astro';
+import Figure from './Figure.astro';
+import CaseDiagram from './CaseDiagram.astro';
+import ScrollTable from './ScrollTable.astro';
+import type { OwnershipStage } from '../../i18n/types';
+import { localizedPath, otherLang, t } from '../../i18n/ui';
+
+interface Props {
+  entry: CollectionEntry<'work'>;
+}
+
+const { entry } = Astro.props;
+const { slug, lang, title, summary, facts, glance, seoDescription, ownership } = entry.data;
+const strings = t(lang);
+const { Content, headings } = await render(entry);
+const World = slug === 'eight' ? EightWorld : SeboxWorld;
+
+/*
+ * Ownership stage → section. The MDX bodies share one h2 order in both
+ * languages: 0 Problem, 1 Solution, 2 What it is not, 3 My role,
+ * 4 Architecture, 5 Key decisions, 6 Security, 7 Quality, 8 Status,
+ * 9 What I learned. "Client" maps to My role, where the mobile and backoffice
+ * client work is described.
+ */
+const h2 = headings.filter((h) => h.depth === 2);
+if (h2.length !== 10) throw new Error(`${entry.id}: expected 10 h2 sections, found ${h2.length}`);
+const SECTION: Record<OwnershipStage, number> = {
+  problem: 0,
+  product: 1,
+  client: 3,
+  architecture: 4,
+  backend: 5,
+  security: 6,
+  release: 8,
+};
+const stages = Object.entries(SECTION) as [OwnershipStage, number][];
+const links = Object.fromEntries(stages.map(([stage, i]) => [stage, `#${h2[i].slug}`])) as Record<OwnershipStage, string>;
+const targets = Object.fromEntries(stages.map(([stage, i]) => [stage, h2[i].text])) as Record<OwnershipStage, string>;
+// The decisions table is labelled by its section heading.
+Astro.locals.caseTableLabel = h2[SECTION.backend].text;
+
+const all = (await getCollection('work', (e) => e.data.lang === lang)).sort((a, b) => a.data.order - b.data.order);
+const next = all[(all.findIndex((e) => e.data.slug === slug) + 1) % all.length];
+const nextHref = localizedPath(lang, `/work/${next.data.slug}/`);
+const homeHref = localizedPath(lang, '/');
+const altPath = localizedPath(otherLang(lang), `/work/${slug}/`);
+
+const glanceLabel = { en: 'At a glance', es: 'De un vistazo' }[lang];
+const factsLabel = { en: 'Highlights', es: 'Logros' }[lang];
+const indexLabel = { en: 'Case study sections', es: 'Secciones del case study' }[lang];
+---
+
+<Base
+  lang={lang}
+  title={`${title} — Carlos Noguez`}
+  description={seoDescription}
+  altPath={altPath}
+  ogImage={`/og/${slug}-${lang}.png`}
+  ogImageAlt={`${title}: ${entry.data.tagline}`}
+>
+  <article class="case" data-project={slug} aria-labelledby="case-title">
+    <header class="case-head">
+      <World lang={lang} entry={entry} variant="case">
+        <p slot="before-title" class="case-back">
+          <a href={homeHref}>
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M14 8H3M7 4 3 8l4 4" /></svg>
+            {strings.common.backToHome}
+          </a>
+        </p>
+      </World>
+    </header>
+
+    <div class="container case-intro">
+      <p class="case-intro__summary">{summary}</p>
+      <ul class="case-facts" role="list" aria-label={factsLabel}>
+        {facts.map((f) => <li>{f}</li>)}
+      </ul>
+      <div class="case-intro__glance">
+        <Glance items={glance} label={glanceLabel} />
+      </div>
+    </div>
+
+    <div class="container case-layout">
+      <nav class="case-index" aria-label={indexLabel}>
+        <OwnershipLine lang={lang} mode="index" active={ownership} links={links} targets={targets} />
+      </nav>
+      <div class="case-body">
+        <Content components={{ ArchitectureDiagram: CaseDiagram, Figure, table: ScrollTable }} />
+      </div>
+    </div>
+
+    <nav class="container case-next" aria-label={strings.common.nextCaseStudy}>
+      <a class="next-card" href={nextHref} data-world={next.data.slug} data-next={next.data.slug}>
+        <span class="next-card__art" aria-hidden="true">
+          {
+            next.data.slug === 'eight' ? (
+              <svg viewBox="0 0 1200 160" preserveAspectRatio="none" focusable="false">
+                <path fill="#5B7C99" opacity=".24" d="M0 70C150 34 300 22 450 40S760 104 930 78 1110 30 1200 44V160H0Z" />
+                <path fill="#88A99E" opacity=".6" d="M0 98C170 70 330 62 520 84S850 130 1030 104 1140 84 1200 90V160H0Z" />
+                <path fill="#4F7468" d="M0 126C210 108 420 106 640 120S1000 144 1200 126V160H0Z" />
+                <path fill="#1F2D38" opacity=".92" d="M0 150C260 142 560 140 830 146S1110 152 1200 148V160H0Z" />
+              </svg>
+            ) : (
+              <span class="next-card__glow" />
+            )
+          }
+        </span>
+        <span class="next-card__label">{strings.common.nextCaseStudy}</span>
+        <span class="next-card__title" transition:name={`project-${next.data.slug}`}>{next.data.title}</span>
+        <span class="next-card__tagline">{next.data.tagline}</span>
+        <span class="next-card__go" aria-hidden="true">
+          <svg viewBox="0 0 16 16" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
+        </span>
+      </a>
+      <p class="case-next__home">
+        <a href={homeHref}>{strings.common.backToHome}</a>
+      </p>
+    </nav>
+  </article>
+</Base>
+
+<style>
+  /* ---------- Back link, inside the world (inherits its ink) ---------- */
+  .case-back {
+    margin-block-end: var(--space-s);
+    font-size: var(--step--1);
+  }
+
+  .case-back a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-block-size: 2.75rem;
+    font-family: var(--font-body);
+    font-weight: 500;
+    color: var(--fg);
+    text-decoration: none;
+  }
+
+  .case-back a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .case-back svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    transition: translate var(--dur-fast) var(--ease-out);
+  }
+
+  .case-back a:hover svg {
+    translate: -3px 0;
+  }
+
+  /* ---------- Intro: summary, facts, glance ---------- */
+  .case-intro {
+    display: grid;
+    gap: var(--space-l);
+    padding-block: var(--space-2xl) var(--space-l);
+  }
+
+  .case-intro__summary {
+    max-inline-size: 34ch;
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+    font-weight: 450;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+
+  .case-facts {
+    display: grid;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-end: var(--hairline) solid var(--rule);
+  }
+
+  /* Each fact hangs from a ring node, like a stop on the ownership line. */
+  .case-facts li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.875rem;
+    padding-block: 0.75rem;
+    border-block-start: var(--hairline) solid var(--rule);
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .case-facts li::before {
+    content: '';
+    flex: none;
+    inline-size: 9px;
+    block-size: 9px;
+    border: var(--stroke) solid var(--accent-a);
+    border-radius: 50%;
+    translate: 0 -0.05em;
+  }
+
+  /* Mobile: the glance list opens on its own hairline right below. */
+  @media (max-width: 55.99rem) {
+    .case-facts {
+      border-block-end: 0;
+    }
+  }
+
+  @media (min-width: 56rem) {
+    .case-intro {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--grid-gap);
+      row-gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .case-intro__summary {
+      grid-column: 1 / span 7;
+    }
+
+    .case-facts {
+      grid-column: 9 / -1;
+    }
+
+    .case-intro__glance {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* ---------- Body: index + content ---------- */
+  .case-layout {
+    display: grid;
+    padding-block-end: var(--space-2xl);
+  }
+
+  /* Mobile: the index is a compact bar that sticks to the top. */
+  .case-index {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 5;
+    margin-inline: calc(-1 * var(--gutter));
+    padding-inline: calc(var(--gutter) - var(--space-xs));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-block: var(--hairline) solid var(--rule);
+  }
+
+  .case-body {
+    min-inline-size: 0;
+    padding-block-start: var(--space-l);
+  }
+
+  .case-body :global(h2) {
+    scroll-margin-block-start: 5rem;
+  }
+
+  @media (min-width: 56rem) {
+    .case-layout {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: var(--grid-gap);
+      align-items: start;
+    }
+
+    /* Desktop: a sticky rail in the first three columns. */
+    .case-index {
+      grid-column: 1 / span 3;
+      inset-block-start: var(--space-l);
+      margin: 0;
+      padding: var(--space-m) 0 0;
+      border: 0;
+      background: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+
+    .case-body {
+      grid-column: 4 / -1;
+      padding-block-start: 0;
+    }
+
+    .case-body :global(h2) {
+      scroll-margin-block-start: var(--space-l);
+    }
+  }
+
+  /* ---------- Prose ---------- */
+  .case-body {
+    font-size: var(--step-0);
+    line-height: 1.65;
+  }
+
+  .case-body > :global(*) {
+    max-inline-size: var(--measure);
+  }
+
+  .case-body > :global(* + *) {
+    margin-block-start: 1.1em;
+  }
+
+  /* Each section opens on a hairline, like the home section heads. */
+  .case-body > :global(h2) {
+    margin-block-start: var(--space-xl);
+    padding-block-start: var(--space-m);
+    border-block-start: var(--hairline) solid var(--rule);
+    font-size: clamp(1.75rem, 1.35rem + 1.3vw, 2.375rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .case-body > :global(h2:first-child) {
+    margin-block-start: 0;
+  }
+
+  /* Mobile: the sticky index bar's bottom hairline already opens the first
+     section. */
+  @media (max-width: 55.99rem) {
+    .case-body > :global(h2:first-child) {
+      padding-block-start: 0;
+      border-block-start: 0;
+    }
+  }
+
+  .case-body > :global(h2 + *) {
+    margin-block-start: var(--space-s);
+  }
+
+  .case-body :global(strong) {
+    font-weight: 600;
+  }
+
+  .case-body :global(:is(ul, ol)) {
+    padding-inline-start: 1.25em;
+  }
+
+  .case-body :global(li) {
+    padding-inline-start: 0.25em;
+  }
+
+  .case-body :global(li + li) {
+    margin-block-start: 0.45em;
+  }
+
+  .case-body :global(li::marker) {
+    color: var(--muted);
+  }
+
+  .case-body :global(ol li::marker) {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .case-body :global(code) {
+    padding: 0.05em 0.35em;
+    border-radius: var(--radius-s);
+    background: var(--paper-2);
+    font-size: 0.88em;
+  }
+
+  /* Diagram, table and figures take the full column. */
+  .case-body > :global(:is(.arch, .table-scroll)) {
+    max-inline-size: none;
+    margin-block: var(--space-l);
+  }
+
+  .case-body > :global(.case-figure) {
+    margin-block: var(--space-l);
+  }
+
+  /* Right under its heading the drawing keeps the heading's own gap (the
+     SVG already has a little top padding inside its viewBox). */
+  .case-body > :global(h2 + .arch) {
+    margin-block-start: var(--space-s);
+  }
+
+  /* Architecture: the drawing on the page ground, its caption under a
+     hairline in the project's accent. */
+  .case-body :global(.arch) {
+    padding-block-end: var(--space-2xs);
+  }
+
+  .case-body :global(.arch figcaption) {
+    margin-block-start: var(--space-m);
+    padding-block-start: var(--space-s);
+    /* the rule spans the figure; the text keeps the reading measure */
+    max-inline-size: none;
+    padding-inline-end: max(0px, 100% - var(--measure));
+    border-block-start: var(--stroke) solid var(--accent-a);
+    font-size: var(--step--1);
+    line-height: 1.5;
+  }
+
+  /* ---------- Decisions table ----------
+     Scrolls inside .table-scroll on narrow screens; the decision column
+     stays put while the reasons scroll past. */
+  .case-body :global(.table-scroll) {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .case-body :global(.table-scroll:focus-visible) {
+    outline-offset: 2px;
+  }
+
+  .case-body :global(table) {
+    inline-size: 100%;
+    min-inline-size: 40rem;
+    border-collapse: collapse;
+    font-size: var(--step--1);
+    line-height: 1.5;
+  }
+
+  .case-body :global(:is(th, td)) {
+    padding: 0.875rem var(--space-m) 0.875rem 0;
+    text-align: start;
+    vertical-align: top;
+    border-block-end: var(--hairline) solid var(--rule);
+  }
+
+  .case-body :global(:is(th, td):last-child) {
+    padding-inline-end: 0;
+  }
+
+  .case-body :global(th) {
+    padding-block: 0 0.625rem;
+    border-block-end: var(--stroke) solid var(--fg);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .case-body :global(td) {
+    color: var(--muted);
+  }
+
+  .case-body :global(:is(th, td):first-child) {
+    position: sticky;
+    inset-inline-start: 0;
+    inline-size: 30%;
+    background: var(--bg);
+  }
+
+  .case-body :global(td:first-child) {
+    font-weight: 600;
+    color: var(--fg);
+  }
+
+  .case-body :global(tbody tr:last-child td) {
+    border-block-end: 0;
+  }
+
+  /* ---------- Next case study ---------- */
+  .case-next {
+    /* The shell's ink, captured before the card re-maps it: the focus ring
+       is drawn outside the card, on the shell ground. */
+    --shell-ink: var(--fg);
+    display: grid;
+    gap: var(--space-s);
+    padding-block-end: var(--space-xl);
+  }
+
+  .next-card {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    align-content: start;
+    gap: var(--space-2xs);
+    min-block-size: clamp(16rem, 12rem + 10vw, 21rem);
+    padding: var(--space-l) var(--space-l) var(--space-xl);
+    border-radius: var(--radius-l);
+    text-decoration: none;
+  }
+
+  .next-card:focus-visible {
+    outline-color: var(--shell-ink);
+  }
+
+  .next-card__label {
+    font-family: var(--font-body);
+    font-size: var(--step--1);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .next-card__title {
+    margin-block-start: var(--space-xs);
+    font-family: var(--font-display);
+    font-size: clamp(3rem, 2rem + 4.5vw, 5.5rem);
+    line-height: 0.95;
+    color: var(--ink);
+  }
+
+  .next-card__tagline {
+    max-inline-size: 28ch;
+    margin-block-start: var(--space-2xs);
+    font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.3125rem);
+    line-height: 1.35;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .next-card__go {
+    position: absolute;
+    inset-block-end: var(--space-l);
+    inset-inline-end: var(--space-l);
+    display: grid;
+    place-items: center;
+    inline-size: 3.25rem;
+    block-size: 3.25rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    transition: translate var(--dur-mid) var(--ease-out);
+  }
+
+  .next-card__go svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+  }
+
+  .next-card:hover .next-card__go {
+    translate: 4px 0;
+  }
+
+  .next-card__art {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* Eight: the sky gradient and a strip of the hills. */
+  .next-card[data-next='eight'] {
+    background-image: linear-gradient(180deg, var(--eight-sky-top), var(--eight-canvas) 45%, var(--eight-sky-bottom));
+  }
+
+  .next-card[data-next='eight'] .next-card__title {
+    font-weight: 400;
+    letter-spacing: -0.03em;
+  }
+
+  .next-card[data-next='eight'] .next-card__art svg {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    inline-size: 100%;
+    block-size: 38%;
+    transition: translate var(--dur-slow) var(--ease-out);
+  }
+
+  .next-card[data-next='eight'] .next-card__go {
+    inset-block-end: auto;
+    inset-block-start: var(--space-l);
+  }
+
+  .next-card[data-next='eight']:hover .next-card__art svg {
+    translate: 0 -4px;
+  }
+
+  /* SeBox: night ground with the teal glow rising behind the arrow. */
+  /* The hairline keeps the card's edge on the dark theme's ground. */
+  .next-card[data-next='sebox'] {
+    background: var(--sebox-night);
+    box-shadow: inset 0 0 0 var(--hairline) rgb(var(--sebox-glow) / 0.2);
+  }
+
+  .next-card[data-next='sebox'] .next-card__title {
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    color: var(--sebox-heading);
+  }
+
+  .next-card[data-next='sebox'] .next-card__tagline {
+    color: var(--sebox-lede);
+  }
+
+  .next-card__glow {
+    position: absolute;
+    inset-block-end: -60%;
+    inset-inline-end: -10%;
+    inline-size: 80%;
+    aspect-ratio: 1.4;
+    background: radial-gradient(closest-side, rgb(var(--sebox-glow) / 0.42), rgb(var(--sebox-glow) / 0.12) 50%, transparent 75%);
+    transition: opacity var(--dur-slow) ease;
+    opacity: 0.8;
+  }
+
+  .next-card[data-next='sebox']:hover .next-card__glow {
+    opacity: 1;
+  }
+
+  .next-card[data-next='sebox'] .next-card__go {
+    box-shadow: 0 0 32px rgb(var(--sebox-glow) / 0.45);
+  }
+
+  .case-next__home {
+    font-size: var(--step--1);
+  }
+
+  .case-next__home a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+  }
+
+  @media (max-width: 47.99rem) {
+    .next-card {
+      padding: var(--space-m) var(--space-m) var(--space-xl);
+    }
+
+    .next-card__go,
+    .next-card[data-next='eight'] .next-card__go {
+      inset-block: auto var(--space-m);
+      inset-inline-end: var(--space-m);
+      inline-size: 2.75rem;
+      block-size: 2.75rem;
+    }
+
+    .next-card[data-next='eight'] .next-card__go {
+      inset-block-end: auto;
+      inset-block-start: var(--space-m);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .case-back svg,
+    .next-card__go,
+    .next-card__art svg,
+    .next-card__glow {
+      transition: none;
+    }
+  }
+</style>

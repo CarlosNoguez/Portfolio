@@ -1,0 +1,185 @@
+---
+/**
+ * SeBox: two Windows accounts, a trust zone the test account cannot write to,
+ * and a SYSTEM service that keeps the Windows rules in place.
+ */
+import type { Lang } from '../../i18n/types';
+import type { DiagramSpec } from './geometry';
+import DiagramSvg from './DiagramSvg.astro';
+
+interface Props {
+  lang: Lang;
+  idBase: string;
+}
+
+const labels = {
+  en: {
+    title: 'SeBox architecture: two accounts, a trust zone, a SYSTEM watchdog and the Windows APIs it uses',
+    desc:
+      'Your account holds your profile and the SeBox interface, and sends orders to the trust zone, which keeps the orders, the state and a protected copy of SeBox. ' +
+      'The test account runs what you are unsure about. It cannot read your profile and cannot write to the trust zone. ' +
+      'A watchdog service running as SYSTEM takes its instructions from the trust zone and re-applies the software restriction (SRP) and firewall rules every 3 seconds. ' +
+      'The containment engine is built on Windows APIs: Software Restriction Policies, the firewall, Job Objects, Volume Shadow Copy, the NTFS USN journal and Event Tracing for Windows. ' +
+      'The test account reaches the network only through a gate that reopens after cleanup passes.',
+    you: 'Your account',
+    youSub: ['Your profile and the', 'SeBox interface'],
+    youSubNarrow: 'Your profile and the SeBox interface',
+    test: 'Test account',
+    testSub: ['Runs what you are', 'unsure about'],
+    testSubNarrow: ['Runs what you are unsure about.', "Can't read your profile or write", 'to the trust zone.'],
+    noAccess: 'no access',
+    cantWrite: "can't write",
+    network: 'network',
+    gate: 'Network gate',
+    gateSub: ['Reopens only after', 'cleanup passes'],
+    gateSubNarrow: 'Reopens only after cleanup passes',
+    trust: 'Trust zone',
+    orders: 'Orders',
+    ordersEdge: 'orders',
+    state: 'State',
+    copy: 'Protected copy',
+    obeys: 'instructs',
+    band: 'Runs as SYSTEM',
+    watchdog: 'Watchdog service',
+    watchdogSub: ['Re-applies the SRP and', 'firewall rules every', '3 seconds'],
+    watchdogSubNarrow: ['Re-applies the SRP and firewall', 'rules every 3 seconds'],
+    apis: 'Windows APIs',
+    apisSub: 'Used by the containment engine',
+    enforces: 'enforces rules',
+    srp: 'Blocks interpreters',
+    firewall: 'Cuts the network',
+    job: 'Groups processes',
+    vss: 'Disk snapshot',
+    usn: 'File changes',
+    etw: 'System events',
+  },
+  es: {
+    title: 'Arquitectura de SeBox: dos cuentas, una zona de confianza, un vigilante SYSTEM y las APIs de Windows que usa',
+    desc:
+      'Tu cuenta tiene tu perfil y la interfaz de SeBox, y envía órdenes a la zona de confianza, donde viven las órdenes, el estado y una copia protegida de SeBox. ' +
+      'La cuenta de prueba ejecuta lo dudoso. No puede leer tu perfil ni escribir en la zona de confianza. ' +
+      'Un servicio vigilante que corre como SYSTEM recibe órdenes de la zona de confianza y repone cada 3 segundos las reglas de restricción de software (SRP) y de firewall. ' +
+      'El motor de contención se apoya en APIs de Windows: directivas de restricción de software, firewall, Job Objects, instantáneas VSS, el diario USN de NTFS y ETW. ' +
+      'La cuenta de prueba llega a la red solo por una compuerta que se reabre cuando la limpieza pasa.',
+    you: 'Tu cuenta',
+    youSub: ['Tu perfil y la', 'interfaz de SeBox'],
+    youSubNarrow: 'Tu perfil y la interfaz de SeBox',
+    test: 'Cuenta de prueba',
+    testSub: ['Ejecuta lo dudoso', ''],
+    testSubNarrow: ['Ejecuta lo dudoso. No puede leer', 'tu perfil ni escribir en la zona', 'de confianza.'],
+    noAccess: 'sin acceso',
+    cantWrite: 'no escribe',
+    network: 'red',
+    gate: 'Compuerta de red',
+    gateSub: ['Se reabre solo si', 'la limpieza pasa'],
+    gateSubNarrow: 'Se reabre solo si la limpieza pasa',
+    trust: 'Zona de confianza',
+    orders: 'Órdenes',
+    ordersEdge: 'órdenes',
+    state: 'Estado',
+    copy: 'Copia protegida',
+    obeys: 'da órdenes',
+    band: 'Corre como SYSTEM',
+    watchdog: 'Servicio vigilante',
+    watchdogSub: ['Repone las reglas de', 'SRP y firewall cada', '3 segundos'],
+    watchdogSubNarrow: ['Repone las reglas de SRP y', 'firewall cada 3 segundos'],
+    apis: 'APIs de Windows',
+    apisSub: 'Las usa el motor de contención',
+    enforces: 'aplica reglas',
+    srp: 'Bloquea intérpretes',
+    firewall: 'Corta la red',
+    job: 'Agrupa procesos',
+    vss: 'Instantánea',
+    usn: 'Cambios en disco',
+    etw: 'Eventos',
+  },
+} as const;
+
+const { lang, idBase } = Astro.props;
+const l = labels[lang];
+const subs = (s: readonly string[]) => s.filter(Boolean);
+
+const apiChips = [
+  ['SRP', l.srp],
+  ['Firewall', l.firewall],
+  ['Job Objects', l.job],
+  ['VSS', l.vss],
+  ['USN', l.usn],
+  ['ETW', l.etw],
+] as const;
+
+/* Wide: accounts and gate on top, trust zone below them; the SYSTEM watchdog and the Windows APIs at the bottom. */
+const wide: DiagramSpec = {
+  width: 900,
+  height: 590,
+  boxes: [
+    { kind: 'node', x: 20, y: 24, w: 220, h: 96, title: l.you, sub: l.youSub },
+    { kind: 'node', x: 340, y: 24, w: 220, h: 96, title: l.test, sub: subs(l.testSub) },
+    { kind: 'node', x: 660, y: 24, w: 220, h: 96, title: l.gate, sub: l.gateSub },
+    { kind: 'group', x: 20, y: 170, w: 300, h: 140, title: l.trust },
+    { kind: 'chip', x: 38, y: 212, w: 128, h: 36, title: l.orders },
+    { kind: 'chip', x: 174, y: 212, w: 128, h: 36, title: l.state },
+    { kind: 'chip', x: 38, y: 256, w: 264, h: 36, title: l.copy },
+    { kind: 'band', x: 20, y: 360, w: 300, h: 196, title: l.band },
+    { kind: 'key', x: 38, y: 420, w: 264, h: 114, title: l.watchdog, sub: l.watchdogSub },
+    { kind: 'group', x: 360, y: 380, w: 520, h: 196, title: l.apis, sub: l.apisSub },
+    ...apiChips.map(([t, s], i) => ({
+      kind: 'chip' as const,
+      x: 378 + (i % 3) * 164,
+      y: 450 + Math.floor(i / 3) * 60,
+      w: 154,
+      h: 52,
+      title: t,
+      sub: s,
+    })),
+  ],
+  edges: [
+    { points: [[130, 120], [130, 170]], label: { text: l.ordersEdge, x: 140, y: 150, anchor: 'start' } },
+    { points: [[340, 72], [240, 72]], end: 'block', label: { text: l.noAccess, x: 290, y: 63 } },
+    { points: [[560, 72], [660, 72]], label: { text: l.network, x: 610, y: 63 } },
+    { points: [[400, 120], [400, 240], [320, 240]], end: 'block', label: { text: l.cantWrite, x: 408, y: 186, anchor: 'start' } },
+    { points: [[240, 310], [240, 420]], accent: true, label: { text: l.obeys, x: 248, y: 343, anchor: 'start' } },
+    { points: [[302, 476], [378, 476]], accent: true },
+    { points: [[520, 380], [520, 120]], accent: true, label: { text: l.enforces, x: 528, y: 250, anchor: 'start' } },
+    { points: [[770, 380], [770, 120]], accent: true },
+  ],
+};
+
+/* Narrow: one column, in the order an order travels. */
+const narrow: DiagramSpec = {
+  width: 330,
+  height: 1144,
+  boxes: [
+    { kind: 'node', x: 2, y: 2, w: 326, h: 76, title: l.you, sub: l.youSubNarrow },
+    { kind: 'group', x: 2, y: 124, w: 326, h: 148, title: l.trust },
+    { kind: 'chip', x: 18, y: 172, w: 143, h: 36, title: l.orders },
+    { kind: 'chip', x: 169, y: 172, w: 143, h: 36, title: l.state },
+    { kind: 'chip', x: 18, y: 216, w: 294, h: 36, title: l.copy },
+    { kind: 'band', x: 2, y: 318, w: 326, h: 164, title: l.band },
+    { kind: 'key', x: 18, y: 366, w: 294, h: 98, title: l.watchdog, sub: l.watchdogSubNarrow },
+    { kind: 'group', x: 2, y: 528, w: 326, h: 332, title: l.apis, sub: l.apisSub },
+    ...apiChips.map(([t, s], i) => ({
+      kind: 'chip' as const,
+      x: 18,
+      y: 598 + i * 42,
+      w: 294,
+      h: 36,
+      title: t,
+      sub: s,
+      inlineSub: 116,
+    })),
+    { kind: 'node', x: 2, y: 906, w: 326, h: 112, title: l.test, sub: l.testSubNarrow },
+    { kind: 'node', x: 2, y: 1064, w: 326, h: 76, title: l.gate, sub: l.gateSubNarrow },
+  ],
+  edges: [
+    { points: [[250, 78], [250, 124]], label: { text: l.ordersEdge, x: 240, y: 106, anchor: 'end' } },
+    { points: [[250, 272], [250, 366]], accent: true, label: { text: l.obeys, x: 240, y: 300, anchor: 'end' } },
+    { points: [[250, 482], [250, 528]], accent: true },
+    { points: [[250, 860], [250, 906]], accent: true, label: { text: l.enforces, x: 240, y: 888, anchor: 'end' } },
+    { points: [[250, 1018], [250, 1064]], label: { text: l.network, x: 240, y: 1046, anchor: 'end' } },
+  ],
+};
+---
+
+<DiagramSvg spec={wide} variant="wide" idBase={idBase} title={l.title} desc={l.desc} />
+<DiagramSvg spec={narrow} variant="narrow" idBase={idBase} title={l.title} desc={l.desc} />

@@ -1,0 +1,247 @@
+/*
+ * Design tokens — direction A, "product stage".
+ *
+ * The shell is a quiet, premium frame: near-white ground, graphite ink, one
+ * neutral grey for secondary text, hairlines. It has no colour accent of its
+ * own: links, focus and the ownership line are ink. Colour belongs to the
+ * products, each of which is a full-bleed "world" with its own palette and
+ * typeface ([data-world] blocks at the end of this file).
+ *
+ * Palette names are ROLE tokens: --paper is always the page ground and --ink
+ * is always the main text/stroke colour. Dark mode re-maps them, so a
+ * component that draws with `var(--ink)` on `var(--paper)` works in both
+ * themes. Worlds re-map the same roles to fixed values and never flip.
+ *
+ * Contrast (AA) against the ground of the same theme:
+ *   light  ink 16.9 · slate 5.3 (4.9 on paper-2)   line is decorative only
+ *   dark   ink 16.0 · slate 7.1 (6.5 on paper-2)
+ */
+
+:root {
+  /* ---- Role palette (light) ---- */
+  --paper: #f6f7f8;
+  --ink: #12161b;
+  --slate: #5f6872;
+  --signal: #f0a23a; /* real product states only; text on it = --on-signal */
+  --line: #d9dee2;
+  --paper-2: #eceef0; /* quiet inset ground (figures, code) */
+
+  /* Semantic aliases — prefer these in components */
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --muted: var(--slate);
+  --accent: var(--ink); /* the shell accent IS the ink: links, focus, rail */
+  --rule: var(--line);
+  --on-accent: var(--paper); /* text placed on a filled --accent */
+  --on-signal: #12161b; /* 8.6:1, the light ink in both themes */
+
+  /* Project accents: re-mapped by the data-project scopes below. */
+  --accent-a: var(--ink);
+  --accent-b: var(--slate);
+
+  /* ---- Typography ---- */
+  /* One family for the whole shell. --font-display is kept as a name so old
+     components resolve; inside a world it becomes the world's display face. */
+  --font-sans: 'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: var(--font-sans);
+  --font-display: var(--font-sans);
+  --font-eight: 'Fraunces Variable', 'Fraunces', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-sebox: 'Manrope Variable', 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* Body: 16px at 320px wide, 17px from ~1000px (the spike's 17/1.55). */
+  --text-base: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+
+  /* Modular scale, ratio 1.25, relative to the body size.
+     --step--1 ≈ 13.6px/15px is the small UI size (nav, captions, footer). */
+  --step--1: calc(var(--text-base) * 0.882); /* 15px at desktop */
+  --step-0: var(--text-base);
+  --step-1: calc(var(--text-base) * 1.25);   /* 21px: role line, ledes */
+  --step-3: calc(var(--text-base) * 1.953);
+
+  /* Display sizes, all Instrument Sans 600 with tight tracking.
+     --display-1: the hero name (64px → 178px).
+     --display-2: page titles (case-study h1).
+     --display-3: section headings ("Personal projects", "Experience"). */
+  --display-1: clamp(4rem, 0.5rem + 12vw, 11.125rem);
+  --display-2: clamp(2.75rem, 1.6rem + 5vw, 5.5rem);
+  --display-3: clamp(2.5rem, 1.6rem + 3.2vw, 4rem);
+
+  --leading-body: 1.55;
+  --leading-snug: 1.3;
+  --leading-display: 0.9;
+  --leading-name: 0.86;
+
+  --tracking-name: -0.055em;     /* hero name */
+  --tracking-display: -0.04em;   /* display-2/3 */
+  --tracking-heading: -0.02em;   /* h2–h4 */
+  --tracking-ui: -0.01em;        /* header mark, buttons */
+
+  --measure: 66ch;
+  --measure-narrow: 46ch; /* the spike's hero and lede paragraphs */
+
+  /* ---- Space ---- */
+  --space-3xs: 0.25rem;
+  --space-2xs: 0.5rem;
+  --space-xs: 0.75rem;
+  --space-s: 1rem;
+  --space-m: clamp(1.25rem, 1.1rem + 0.75vw, 1.75rem);
+  --space-l: clamp(2rem, 1.7rem + 1.5vw, 3.25rem);
+  --space-xl: clamp(3rem, 2.3rem + 3.2vw, 5.5rem);
+  --space-2xl: clamp(4.5rem, 3.2rem + 6vw, 7.5rem); /* 72px → 120px */
+  --space-3xl: clamp(5.5rem, 3.8rem + 8vw, 9.5rem); /* world padding */
+  --section-gap: var(--space-2xl);
+
+  /* ---- Layout ---- */
+  --container-max: 1152px; /* content width; the spike's 1296 minus padding */
+  --gutter: clamp(1.25rem, 5vw, 4.5rem); /* 20px → 72px */
+  --grid-gap: clamp(1rem, 0.6rem + 2vw, 3rem);
+  --indent-cols: 2;
+  --header-h: clamp(4.25rem, 3.7rem + 2.4vw, 5.25rem); /* 68px → 84px */
+
+  /* ---- Shape & lines ---- */
+  --radius-s: 6px;
+  --radius-l: 20px;
+  --radius-pill: 999px; /* buttons, pills, switches */
+  --stroke: 1.5px;      /* ownership rail, diagrams */
+  --hairline: 1px;
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.25, 1); /* the rail draw */
+  --ease-switch: cubic-bezier(0.6, 0, 0.2, 1);   /* toggles, the Lock/Unlock knob */
+  --dur-fast: 160ms;
+  --dur-mid: 320ms;
+  --dur-slow: 600ms;
+
+  /* ---- Focus ----
+     global.css draws the ring with var(--focus, var(--accent)), read per
+     element. --focus is deliberately NOT set here: a world sets it, and
+     everything else falls back to its local --accent. */
+  --focus-width: 2px;
+  --focus-offset: 3px;
+
+  color-scheme: light;
+}
+
+/* ---- Dark theme ---- */
+:root[data-theme='dark'] {
+  --paper: #101418;
+  --ink: #eceff2;
+  --slate: #98a2ac;
+  --line: #2a3138;
+  --paper-2: #181d23;
+  --on-accent: var(--paper);
+
+  color-scheme: dark;
+}
+
+/* ---- Project scopes ---- */
+/* Project accents for shell content about a project (case-study diagram,
+ * figures, fact rings): each project's own hue, tuned per theme so strokes stay
+ * ≥3:1 on the shell ground. Worlds re-map these again below.
+ *   light  eight sage-deep #4F7468 4.8 · sebox deep teal #0E7469 5.4
+ *   dark   eight sage #88A99E 7.0     · sebox teal #34CFBE 9.6 */
+[data-project='eight'] {
+  --accent-a: #4f7468;
+  --accent-b: #88a99e;
+}
+[data-project='sebox'] {
+  --accent-a: #0e7469;
+  --accent-b: #34cfbe;
+}
+:root[data-theme='dark'] [data-project='eight'] {
+  --accent-a: #88a99e;
+  --accent-b: #5b7c99;
+}
+:root[data-theme='dark'] [data-project='sebox'] {
+  --accent-a: #34cfbe;
+  --accent-b: #1f8f84;
+}
+
+/* =====================================================================
+ * Product worlds. Set data-world on the full-bleed block. A world keeps its
+ * palette in both themes (the dark-theme selector is listed so it wins over
+ * the dark project scopes too), re-maps the role tokens so generic
+ * components inside it just work, and swaps the display face.
+ * ===================================================================== */
+
+/* Eight: sage hills, slate sky, Fraunces headlines on Instrument body.
+ * On canvas #F3F5F4: ink 12.9 · text-2 9.3 · muted 6.3 · sage-deep 4.8.
+ * Pill: on-pill #3D5F54 on #DCE6E2 5.6. CTA: canvas on ink 12.9,
+ * hover canvas on sage-deep 4.8. Focus ring = ink. */
+[data-world='eight'],
+:root[data-theme='dark'] [data-world='eight'] {
+  --eight-slate: #5b7c99;
+  --eight-sage: #88a99e;
+  --eight-sage-deep: #4f7468;
+  --eight-canvas: #f3f5f4;
+  --eight-ink: #1f2d38;
+  --eight-text-2: #33434f;  /* ledes, disclaimer */
+  --eight-muted: #4c5c68;   /* meta, fact labels */
+  --eight-pill: #dce6e2;
+  --eight-on-pill: #3d5f54; /* #4F7468 is only 4.1:1 on the pill */
+  --eight-sky-top: #e9eeec; /* ground gradient: sky-top → canvas → sky-bottom */
+  --eight-sky-bottom: #e4ebe8;
+  --eight-shadow: 31 45 56; /* rgb triplet of ink for drop shadows */
+
+  --paper: var(--eight-canvas);
+  --paper-2: var(--eight-pill);
+  --ink: var(--eight-ink);
+  --slate: var(--eight-muted);
+  --line: #c9d5d0;
+  --accent: var(--eight-ink);
+  --on-accent: var(--eight-canvas);
+  --accent-a: var(--eight-slate);
+  --accent-b: var(--eight-sage);
+  --focus: var(--eight-ink);
+  /* Aliases resolve where they are declared, so a scope re-declares them. */
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --muted: var(--slate);
+  --rule: var(--line);
+  --font-display: var(--font-eight);
+
+  color-scheme: light;
+  background-color: var(--eight-canvas);
+  color: var(--eight-ink);
+}
+
+/* SeBox: near-black stage, teal glow, everything in Manrope.
+ * On night #03080F: text 17.1 · lede 9.9 · muted 7.6 · faint 5.0 · teal 10.3.
+ * CTA: teal-ink on teal 9.0, hover night on teal-hover 12.5. Focus = teal. */
+[data-world='sebox'],
+:root[data-theme='dark'] [data-world='sebox'] {
+  --sebox-night: #03080f;
+  --sebox-teal: #34cfbe;
+  --sebox-teal-ink: #0d1a2e;
+  --sebox-teal-hover: #5fe0d2;
+  --sebox-heading: #f4f8fa;
+  --sebox-text: #e6eef2;
+  --sebox-lede: #a9b8c2;
+  --sebox-muted: #8fa2ae;
+  --sebox-faint: #6f818d;  /* smallest print only (≥4.5:1 still) */
+  --sebox-glow: 52 207 190; /* rgb triplet of teal for glows and halos */
+
+  --paper: var(--sebox-night);
+  --paper-2: #0a1520;
+  --ink: var(--sebox-text);
+  --slate: var(--sebox-muted);
+  --line: #1c2833;
+  --accent: var(--sebox-teal);
+  --on-accent: var(--sebox-teal-ink);
+  --accent-a: var(--sebox-teal);
+  --accent-b: var(--sebox-teal);
+  --focus: var(--sebox-teal);
+  /* Aliases resolve where they are declared, so a scope re-declares them. */
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --muted: var(--slate);
+  --rule: var(--line);
+  --font-display: var(--font-sebox);
+  --font-body: var(--font-sebox);
+
+  color-scheme: dark;
+  background-color: var(--sebox-night);
+  color: var(--sebox-text);
+  font-family: var(--font-sebox);
+}
