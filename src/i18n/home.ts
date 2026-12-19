@@ -60,6 +60,18 @@ export const home: Record<Lang, HomeStrings> = {
         items: ['PostgreSQL', 'Redis', 'Firebase', 'Docker', 'GitHub Actions', 'Fastlane', 'Jenkins'],
       },
       {
+        layer: 'AI & machine learning',
+        items: [
+          'Python',
+          'PyTorch',
+          'FastAPI',
+          'pgvector',
+          'Embeddings and semantic search',
+          'Transformers built from scratch',
+          'Data anonymization',
+        ],
+      },
+      {
         layer: 'Security',
         items: [
           'OWASP ASVS / MASVS reviews',
@@ -153,6 +165,18 @@ export const home: Record<Lang, HomeStrings> = {
       {
         layer: 'Datos e infraestructura',
         items: ['PostgreSQL', 'Redis', 'Firebase', 'Docker', 'GitHub Actions', 'Fastlane', 'Jenkins'],
+      },
+      {
+        layer: 'IA y machine learning',
+        items: [
+          'Python',
+          'PyTorch',
+          'FastAPI',
+          'pgvector',
+          'Embeddings y búsqueda semántica',
+          'Transformers hechos de cero',
+          'Anonimización de datos',
+        ],
       },
       {
         layer: 'Seguridad',

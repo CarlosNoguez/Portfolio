@@ -1,7 +1,8 @@
 ---
 /**
  * Eight: two Flutter clients that show state and send intentions, a modular
- * NestJS API that is the authority, and the services behind it.
+ * NestJS API that is the authority, and the services behind it, including
+ * Eight's own AI engine in Python.
  */
 import type { Lang } from '../../i18n/types';
 import type { DiagramSpec } from './geometry';
@@ -19,8 +20,8 @@ const labels = {
       'The mobile app (Flutter, iOS and Android) and the backoffice (Flutter web, staff only) send intentions to a NestJS API and receive state back. ' +
       'The API is a modular monolith with more than 20 domain modules, among them matching, session clock, payments and analytics, over REST and WebSocket. ' +
       'Every message passes moderation before it is delivered. ' +
-      'The API stores data in PostgreSQL, keeps matching, the session clock and quotas in Redis, which fails closed, ' +
-      'and calls an AI listener through a replaceable provider: Groq in the beta.',
+      'The API stores data in PostgreSQL with pgvector, keeps matching, the session clock and quotas in Redis, which fails closed, ' +
+      'and calls Eight\'s own AI engine, a Python service with a server next to the API and a worker on a local GPU, over internal HTTP. The engine never touches the database.',
     mobile: 'Mobile app',
     mobileSub: 'Flutter, iOS and Android',
     mobileSubNarrow: ['Flutter, iOS', 'and Android'],
@@ -40,11 +41,13 @@ const labels = {
     moderation: 'Moderation',
     moderationSub: ['Every message, before', 'it is delivered'],
     moderationSubNarrow: 'Every message, before delivery',
-    ai: 'AI listener',
-    aiSub: 'Groq in the beta',
-    swappable: 'replaceable',
+    ai: 'Eight AI',
+    aiSub: ['Python engine', 'serve + GPU worker'],
+    aiSubNarrow: 'Python: serve + GPU worker',
+    internal: 'internal HTTP',
     pg: 'PostgreSQL',
-    pgSub: 'Data',
+    pgSub: 'Data + pgvector',
+    pgSubNarrow: ['Data', '+ pgvector'],
     redis: 'Redis',
     redisSub: ['Matching, clock', 'and quotas', 'Fails closed'],
     redisSubNarrow: ['Matching, clock', 'and quotas', 'Fails closed'],
@@ -55,8 +58,8 @@ const labels = {
       'La app móvil (Flutter, iOS y Android) y el backoffice (Flutter web, solo para el staff) envían intenciones a una API en NestJS y reciben estado. ' +
       'La API es un monolito modular con más de 20 módulos de dominio, entre ellos emparejamiento, reloj de sesión, pagos y analytics, sobre REST y WebSocket. ' +
       'Cada mensaje pasa por moderación antes de entregarse. ' +
-      'La API guarda los datos en PostgreSQL, lleva el emparejamiento, el reloj y las cuotas en Redis, que falla cerrado, ' +
-      'y llama al oyente de IA a través de un proveedor reemplazable: Groq en la beta.',
+      'La API guarda los datos en PostgreSQL con pgvector, lleva el emparejamiento, el reloj y las cuotas en Redis, que falla cerrado, ' +
+      'y llama por HTTP interno al motor de IA propio de Eight, un servicio en Python con un servidor al lado de la API y un worker en una GPU local. El motor nunca toca la base de datos.',
     mobile: 'App móvil',
     mobileSub: 'Flutter, iOS y Android',
     mobileSubNarrow: ['Flutter, iOS', 'y Android'],
@@ -76,11 +79,13 @@ const labels = {
     moderation: 'Moderación',
     moderationSub: ['Cada mensaje, antes', 'de entregarse'],
     moderationSubNarrow: 'Cada mensaje, antes de entregarse',
-    ai: 'Oyente de IA',
-    aiSub: 'Groq en la beta',
-    swappable: 'reemplazable',
+    ai: 'Eight IA',
+    aiSub: ['Motor en Python', 'serve + worker GPU'],
+    aiSubNarrow: 'Python: serve + worker en GPU',
+    internal: 'HTTP interno',
     pg: 'PostgreSQL',
-    pgSub: 'Datos',
+    pgSub: 'Datos + pgvector',
+    pgSubNarrow: ['Datos', '+ pgvector'],
     redis: 'Redis',
     redisSub: ['Emparejamiento, reloj', 'y cuotas', 'Falla cerrado'],
     redisSubNarrow: ['Emparejamiento,', 'reloj y cuotas', 'Falla cerrado'],
@@ -103,8 +108,8 @@ const wide: DiagramSpec = {
     { kind: 'chip', x: 340, y: 196, w: 240, h: 36, title: l.payments },
     { kind: 'chip', x: 340, y: 238, w: 240, h: 36, title: l.analytics },
     { kind: 'key', x: 340, y: 290, w: 240, h: 86, title: l.moderation, sub: l.moderationSub },
-    { kind: 'node', x: 700, y: 36, w: 190, h: 80, title: l.ai, sub: l.aiSub },
-    { kind: 'node', x: 700, y: 160, w: 190, h: 80, title: l.pg, sub: l.pgSub },
+    { kind: 'node', x: 700, y: 20, w: 190, h: 100, title: l.ai, sub: l.aiSub },
+    { kind: 'node', x: 700, y: 150, w: 190, h: 80, title: l.pg, sub: l.pgSub },
     { kind: 'node', x: 700, y: 274, w: 190, h: 118, title: l.redis, sub: l.redisSub },
   ],
   edges: [
@@ -112,8 +117,8 @@ const wide: DiagramSpec = {
     { points: [[320, 124], [230, 124]], label: { text: l.state, x: 275, y: 143 } },
     { points: [[230, 304], [320, 304]], label: { text: l.intentions, x: 275, y: 295 } },
     { points: [[320, 330], [230, 330]], label: { text: l.state, x: 275, y: 349 } },
-    { points: [[600, 76], [700, 76]], dashed: true, label: { text: l.swappable, x: 650, y: 67 } },
-    { points: [[600, 200], [700, 200]] },
+    { points: [[600, 70], [700, 70]], label: { text: l.internal, x: 650, y: 61 } },
+    { points: [[600, 190], [700, 190]] },
     { points: [[600, 333], [700, 333]] },
   ],
 };
@@ -131,16 +136,16 @@ const narrow: DiagramSpec = {
     { kind: 'chip', x: 18, y: 284, w: 143, h: 36, title: l.payments },
     { kind: 'chip', x: 169, y: 284, w: 143, h: 36, title: l.analytics },
     { kind: 'key', x: 18, y: 336, w: 294, h: 80, title: l.moderation, sub: l.moderationSubNarrow },
-    { kind: 'node', x: 2, y: 476, w: 150, h: 80, title: l.pg, sub: l.pgSub },
+    { kind: 'node', x: 2, y: 476, w: 150, h: 118, title: l.pg, sub: l.pgSubNarrow },
     { kind: 'node', x: 178, y: 476, w: 150, h: 118, title: l.redis, sub: l.redisSubNarrow },
-    { kind: 'node', x: 2, y: 638, w: 326, h: 80, title: l.ai, sub: l.aiSub },
+    { kind: 'node', x: 2, y: 638, w: 326, h: 80, title: l.ai, sub: l.aiSubNarrow },
   ],
   edges: [
     { points: [[77, 94], [77, 154]], start: true },
     { points: [[253, 94], [253, 154]], start: true },
     { points: [[77, 432], [77, 476]] },
     { points: [[253, 432], [253, 476]] },
-    { points: [[165, 432], [165, 638]], dashed: true, label: { text: l.swappable, x: 173, y: 624, anchor: 'start' } },
+    { points: [[165, 432], [165, 638]], label: { text: l.internal, x: 173, y: 624, anchor: 'start' } },
   ],
 };
 // Labels for the two client links sit between them, read top to bottom.

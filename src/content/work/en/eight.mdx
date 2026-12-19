@@ -3,7 +3,7 @@ slug: eight
 lang: en
 title: Eight
 tagline: 8 minutes. Someone listens.
-summary: A mobile app for 8-minute text conversations that help people feel heard. I took it from idea to closed beta as sole owner, from product to security.
+summary: A mobile app for 8-minute text conversations that help people feel heard. I took it from idea to closed beta as sole owner, from product and security to its own AI engine.
 status: closed-beta
 statusLabel: Closed beta
 order: 1
@@ -12,20 +12,20 @@ glance:
   - label: Role
     value: Owner and lead engineer, end to end
   - label: Platforms
-    value: iOS and Android (Flutter), API (NestJS) and web backoffice (Flutter web)
+    value: iOS and Android (Flutter), API (NestJS), web backoffice (Flutter web) and AI engine (Python)
   - label: Stack
-    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL, Redis, WebSockets, Docker, GitHub Actions
+    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL + pgvector, Redis, WebSockets, Python, PyTorch, FastAPI, Docker, GitHub Actions
   - label: AI
-    value: Conversational listener on Groq, behind a swappable provider and custom guardrails
+    value: "Its own engine, with no external AI APIs: a model built from scratch in PyTorch and semantic search over pgvector, all behind guardrails"
   - label: Status
     value: Closed beta, App Store and Google Play submission in preparation
 facts:
   - "Solo, from idea to closed beta"
-  - "iOS, Android and an admin web panel"
+  - "Its own AI, with no external AI APIs"
   - "Every message moderated before it's delivered"
 website: https://carlosnoguez.github.io/eight-web/
 disclaimer: Not therapy or an emergency service.
-seoDescription: "Eight case study: a Flutter app and NestJS API for 8-minute conversations, with moderation before every message, a guardrailed AI listener and privacy by default."
+seoDescription: "Eight case study: a Flutter app, a NestJS API and an in-house Python AI engine for 8-minute conversations, with moderation before every message, a guardrailed AI listener and privacy by default."
 ---
 
 ## The problem
@@ -70,7 +70,8 @@ I was solely responsible for the product, from the idea to the beta. It's the sa
 - **Architecture:** designed a modular monolith with 20+ domain modules and recorded every significant decision in an ADR.
 - **Backend:** REST API and WebSockets in NestJS, matching and the session clock in Redis, moderation, payments, analytics and metrics.
 - **Mobile:** a bilingual Flutter app for iOS and Android with its own design system.
-- **Backoffice:** an internal staff panel with 2FA, a moderation queue, user records and an audit log.
+- **Backoffice:** an internal staff panel with 2FA, a moderation queue, user records, an audit log and an AI section to teach, test and train the AI.
+- **AI and ML:** built Eight's own AI end to end: consented and anonymized data, a model written from scratch, training, evaluation and a local MLOps loop on my own GPU.
 - **Security and operations:** production hardening, rate limiting, encrypted backups, migrations and CI.
 - **Incremental delivery:** split the product into 8 vertical slices, each usable end to end before starting the next.
 - **Third parties:** separated what depended on me from what needed store accounts or legal review, and kept both moving in parallel so neither blocked the other.
@@ -81,7 +82,29 @@ I wrote the spec, the architecture and the acceptance criteria. AI agents sped u
 
 <ArchitectureDiagram />
 
-Both clients only render state and send intents. Any rule that affects another person or money is resolved in the API, which uses PostgreSQL for data, Redis for matching, the clock and quotas, and Groq for the AI listener.
+Both clients only render state and send intents. Any rule that affects another person or money is resolved in the API, which uses PostgreSQL (with pgvector) for data, Redis for matching, the clock and quotas, and calls Eight's own AI engine over internal HTTP.
+
+### Eight AI: an AI of my own
+
+The beta started on Groq's free tier. I replaced it with an AI engine of my own, for two reasons: to learn how to build an AI end to end (data, model, training, evaluation and deployment), and to keep improving it with real conversations and with what the team teaches it. Its goal is narrow: help the person get clearer and feel heard, never steer them. No AI keys, no external AI APIs and no pay-per-use.
+
+The engine is a Python service, `apps/ai`, in the same monorepo: a deliberate, bounded exception to the modular monolith.
+
+- **serve** (FastAPI) runs next to the API, bound to localhost, and handles classification, anonymization and embeddings. Raw text never leaves that machine.
+- **worker** runs on my own GPU (a GTX 1660 Super with 6 GB). It asks the API for jobs, then trains, ingests and evaluates. It only makes outbound connections and never opens a port.
+- **The API owns the data.** The Python engine never touches PostgreSQL.
+
+What already works:
+
+- **A1, a model built from scratch:** a hand-written Transformer encoder in PyTorch (2 layers, d=128, 4 heads) with my own 8,000-token BPE tokenizer and two heads, one for emotion (7 classes) and one for need (4). AdamW, class weights, early stopping on macro-F1, safetensors checkpoints, and a learning comparison against a small pretrained encoder.
+- **Knowledge with semantic search:** the team uploads PDFs, documents, audio and video. The worker transcribes them (faster-whisper), splits them into chunks, embeds them (e5-small, 384 dimensions) and stores them in PostgreSQL with pgvector (HNSW). Up to 3 fragments go into each prompt as data, never as instructions.
+- **Team rules** sit under locked base rules and are sanitized against injection. If one contradicts the base rules, it's ignored.
+- **Data with consent:** a switch in the app. Only conversations where everyone consented, with no crisis and settled for 7 days, are exported, through an in-house anonymizer tuned for Argentina (names, phones, national IDs, tax and bank IDs, cards checked with Luhn, addresses, plus spaCy NER) with 0.988 recall on 400 test sentences. Snapshots are versioned, and withdrawing consent or deleting the account purges them.
+- **Quality signals and examples:** conversations can be rated up to 7 days later, a strict "good conversation" signal only counts the talker's rating of a trusted listener, and a review queue lets the team label and rewrite replies.
+- **A GPU governor:** it pauses at 75 °C and resumes at 65 °C, runs only overnight, caps VRAM at 85% and pauses at the next step with a checkpoint, then resumes on its own.
+- **An AI section in the backoffice** (admin only, always with 2FA): rules, a lab that shows each reply's trace (which guard fired, which rules and fragments were used, A1's reading, latency and engine), knowledge, data, examples, trainings and model versions with their metrics.
+
+The same guards run before and after any engine, and a new model version only goes live if it passes a safety battery at 100%.
 
 ## Key decisions
 
@@ -95,7 +118,9 @@ One rule drove everything: **the server is the authority**. The client never dec
 | Moderation before each message is delivered | A harmful message never arrives, instead of being deleted afterwards | A bit more latency per message |
 | Credits and purchases validated only on the server | The client can't grant itself credits; receipts are verified server-side | More integration work per store |
 | One-time purchases only, no subscriptions | Fits a wellbeing product and the store policies | Less predictable revenue |
-| Swappable AI provider | No lock-in to one vendor: a mock in development, Groq in the beta | One more abstraction layer to maintain |
+| Its own AI engine instead of an API | Learning the whole loop, no vendor lock-in or per-use cost, and data that stays inside Eight | One more language, training on limited hardware and lower quality at first |
+| The API owns the data; the Python engine never touches the database | Authorization, auditing and purges live in one place, and raw text stays next to the API | Every engine feature needs an internal endpoint |
+| A model goes live only after a 100% safety battery | No model version reaches people without passing it | A slower rollout for each new version |
 | Production boot guards | The server refuses to start with weak secrets, simulated payments or open CORS | Setting up each environment takes more work |
 | Delivery in 8 vertical slices | Each slice can be tested with real people | Some cross-cutting pieces were reworked between slices |
 
@@ -103,9 +128,9 @@ One rule drove everything: **the server is the authority**. The client never dec
 
 In an emotional-health product, safety is the core of the product, not one feature among others.
 
-**An AI listener with limits.** The AI never claims to be human and never diagnoses. Before it answers, it checks for crisis signals, prompt-injection attempts and off-purpose requests. It is capped at 20 turns per conversation, has per-user and global budgets in Redis, an output filter and masking of contact details. I validated it with a red-team test suite.
+**An AI listener with limits.** The AI never claims to be human and never diagnoses. Before it answers, it checks for crisis signals, prompt-injection attempts and off-purpose requests; after, an output filter and a canary check the reply. These guards run with any engine and can't be edited from the panel. It handles at most 2 replies at once; above that, it answers with a short "taking a breather" message. I validated it with a red-team test suite.
 
-**AI at zero cost, with no data retention.** The beta runs on Groq's free tier with open-weight models (`gpt-oss-120b`, falling back to `gpt-oss-20b`), configured not to retain data. When the quota runs out, the system scales usage down instead of running up costs.
+**A private AI of my own.** There are no external AI APIs. Conversations only reach a training with consent, after the anonymizer, and they're purged when consent is withdrawn. The supply chain is pinned: hash-locked Python dependencies, models pinned to a commit, `trust_remote_code=False`, safetensors only, non-root Docker images by digest, and pip-audit, npm audit and gitleaks in CI. Uploaded files are checked by their bytes and extracted in a subprocess with no network and CPU, memory and time limits. Activating a model sends a version id, never a path, and the package is verified by sha256. Activating, exporting or purging asks for the 2FA code again, and every action is audited, reads included. Conversation text never goes into the logs.
 
 **Crisis help that invents nothing.** Emergency resources live on the server, verified, each with a source and a date. No phone number is hardcoded in the app, and a country without verified data gets an empty list. One tap calls those numbers or a trusted contact, but Eight never calls or messages anyone on its own.
 
@@ -117,28 +142,29 @@ In an emotional-health product, safety is the core of the product, not one featu
 
 ## Quality and operations
 
-- **Tests:** 570+ automated: 205 in the API (Jest), 315 in mobile and 52 in the backoffice, plus integration scripts against real Postgres and Redis covering security, accounts, IDOR, AI and staff 2FA.
-- **CI:** runs on every pull request, with separate jobs for the API, security, mobile and backoffice, and Dependabot for dependencies.
+- **Tests:** 1,780 automated: 750 in the API (Jest), 428 in the Python AI engine, 161 in the backoffice and 441 in mobile, plus integration scripts against real Postgres and Redis covering security, accounts, IDOR, AI and staff 2FA.
+- **CI:** runs on every pull request, with separate jobs for the API, the AI engine, security, mobile and backoffice, and Dependabot for dependencies.
 - **Database:** TypeORM migrations with a drift check in CI.
 - **Data:** encrypted `pg_dump` backups with restore verification.
 - **Observability:** optional Sentry and in-house product metrics, with an event map defined before any instrumentation.
-- **Local setup:** everything comes up with a single `docker compose up`, with contracts documented in OpenAPI and a WebSocket spec.
+- **Local setup:** everything comes up with a single `docker compose up` (the AI engine with the `ai` profile), with contracts documented in OpenAPI and a WebSocket spec.
 - **Versioning:** a version endpoint and a guard that asks people to update when their app version gets too old.
 
 ## Status and next steps
 
-Eight is in **closed beta**. All 8 MVP slices are done and the production hardening is merged.
+Eight is in **closed beta**. All 8 MVP slices are done, and production hardening, store readiness and Eight AI are merged.
 
 In progress:
 
-- App Store and Google Play submission: legal and support info, minimum version check, iOS privacy manifest and Android release signing.
-- Real in-app purchases and Sign in with Apple and Google, already wired behind stubs.
-- Legal review of the privacy policy, terms and community guidelines.
+- App Store and Google Play submission: support email, final legal texts, real in-app purchases and Sign in with Apple and Google, already wired behind stubs.
+- Legal review of the privacy policy, terms, community guidelines and the consent to train the AI.
 - Crisis resources for more countries, each with a verified source.
 
 ## What I learned
 
 - **Saying what the product won't do saves more work than any optimization.** Leaving out voice, images, feeds and anonymous chat removed whole categories of risk.
 - **Written decisions scale.** ADRs let me pick the project back up after weeks away, or bring someone in, without reopening settled questions.
-- **A cost constraint is a design constraint.** Running the AI at zero cost forced quotas, fallback models and graceful degradation, all of which production would have needed anyway.
+- **Building a small model from scratch teaches more than calling a big one.** Writing the tokenizer, the encoder and the training loop by hand makes every trade-off visible, from the data to the evaluation.
+- **With sensitive data, privacy is designed before the model.** Consent, anonymization and purging came first; the model came after.
+- **Hardware limits are requirements.** A 6 GB GPU forced checkpoints, pausing at a safe step and resuming on its own.
 - **Separate what's blocked from what can move.** Store accounts and legal review depended on others, so I left the code ready behind stubs, to switch on the day they arrive.

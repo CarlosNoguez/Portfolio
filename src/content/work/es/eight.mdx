@@ -3,7 +3,7 @@ slug: eight
 lang: es
 title: Eight
 tagline: 8 minutos. Alguien escucha.
-summary: App móvil de conversaciones por texto de 8 minutos para que alguien se sienta escuchado. La llevé de la idea a beta cerrada como único owner, del producto a la seguridad.
+summary: App móvil de conversaciones por texto de 8 minutos para que alguien se sienta escuchado. La llevé de la idea a beta cerrada como único owner, del producto y la seguridad a su propio motor de IA.
 status: closed-beta
 statusLabel: Beta cerrada
 order: 1
@@ -12,20 +12,20 @@ glance:
   - label: Rol
     value: Owner y Lead Engineer, de punta a punta
   - label: Plataformas
-    value: iOS y Android (Flutter), API (NestJS) y backoffice web (Flutter web)
+    value: iOS y Android (Flutter), API (NestJS), backoffice web (Flutter web) y motor de IA (Python)
   - label: Stack
-    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL, Redis, WebSockets, Docker, GitHub Actions
+    value: Flutter, Riverpod, NestJS, TypeScript, PostgreSQL + pgvector, Redis, WebSockets, Python, PyTorch, FastAPI, Docker, GitHub Actions
   - label: IA
-    value: Oyente conversacional sobre Groq, con proveedor intercambiable y guardrails propios
+    value: "Motor propio, sin APIs de IA externas: un modelo hecho de cero en PyTorch y búsqueda semántica con pgvector, todo con guardrails"
   - label: Estado
     value: Beta cerrada, con la publicación en App Store y Google Play en preparación
 facts:
   - "Solo, de la idea a la beta cerrada"
-  - "iOS, Android y panel web"
+  - "IA propia, sin APIs de IA externas"
   - "Cada mensaje se modera antes de llegar"
 website: https://carlosnoguez.github.io/eight-web/
 disclaimer: No es terapia ni un servicio de emergencia.
-seoDescription: "Case study de Eight: app Flutter y API NestJS para conversaciones de 8 minutos, con moderación antes de cada mensaje, un oyente de IA con guardrails y privacidad por defecto."
+seoDescription: "Case study de Eight: app Flutter, API NestJS y un motor de IA propio en Python para charlas de 8 minutos, con moderación antes de cada mensaje, un oyente de IA con guardrails y privacidad por defecto."
 ---
 
 ## El problema
@@ -70,7 +70,8 @@ Fui el único responsable del producto, desde la idea hasta la beta. Es el mismo
 - **Arquitectura:** diseñé un monolito modular con más de 20 módulos de dominio y documenté cada decisión importante en un ADR.
 - **Backend:** API REST y WebSockets en NestJS, emparejamiento y reloj de sesión en Redis, moderación, pagos, analytics y métricas.
 - **Mobile:** app Flutter para iOS y Android, bilingüe, con su propio sistema de diseño.
-- **Backoffice:** panel interno para el staff, con 2FA, cola de moderación, fichas de usuario y registro de auditoría.
+- **Backoffice:** panel interno para el staff, con 2FA, cola de moderación, fichas de usuario, registro de auditoría y una sección para enseñarle, probar y entrenar a la IA.
+- **IA y ML:** construí la IA propia de Eight de punta a punta: datos con consentimiento y anonimizados, un modelo escrito de cero, entrenamiento, evaluación y un circuito de MLOps local en mi propia GPU.
 - **Seguridad y operación:** endurecimiento para producción, rate limiting, backups cifrados, migraciones y CI.
 - **Entrega por etapas:** dividí el producto en 8 cortes verticales, cada uno usable de punta a punta antes de pasar al siguiente.
 - **Coordinación con terceros:** separé lo que dependía de mí de lo que necesitaba cuentas de tiendas o revisión legal, y avancé en paralelo sin quedar bloqueado.
@@ -81,7 +82,29 @@ Escribí la especificación, la arquitectura y los criterios de aceptación. Los
 
 <ArchitectureDiagram />
 
-Los dos clientes solo muestran estado y envían intenciones. Toda regla que afecte a otra persona o al dinero se resuelve en la API, que usa PostgreSQL para los datos, Redis para el emparejamiento, el reloj y las cuotas, y Groq para el oyente de IA.
+Los dos clientes solo muestran estado y envían intenciones. Toda regla que afecte a otra persona o al dinero se resuelve en la API, que usa PostgreSQL (con pgvector) para los datos, Redis para el emparejamiento, el reloj y las cuotas, y llama al motor de IA propio de Eight por HTTP interno.
+
+### Eight IA: una IA propia
+
+La beta arrancó con el plan gratuito de Groq. Lo reemplacé por un motor de IA propio, por dos motivos: aprender a construir una IA de punta a punta (datos, modelo, entrenamiento, evaluación y puesta en uso) y seguir mejorándola con charlas reales y con lo que el equipo le enseña. Su objetivo es acotado: ayudar a la persona a aclararse y a sentirse escuchada, nunca influenciarla. Sin claves ni APIs de IA externas, y sin pago por uso.
+
+El motor es un servicio en Python, `apps/ai`, dentro del mismo monorepo: una excepción deliberada y acotada al monolito modular.
+
+- **serve** (FastAPI) corre al lado de la API, solo en localhost, y se encarga de clasificar, anonimizar y calcular embeddings. El texto crudo nunca sale de esa máquina.
+- **worker** corre en mi propia GPU (una GTX 1660 Super de 6 GB). Le pide trabajos a la API y entrena, ingiere y evalúa. Solo hace conexiones salientes y nunca abre puertos.
+- **La API es la dueña de los datos.** El motor en Python nunca toca PostgreSQL.
+
+Lo que ya funciona:
+
+- **A1, un modelo hecho de cero:** un encoder Transformer escrito a mano en PyTorch (2 capas, d=128, 4 cabezas), con un tokenizador BPE propio de 8.000 tokens y dos cabezas: emoción (7 clases) y necesidad (4). AdamW, pesos por clase, early stopping por macro-F1, checkpoints en safetensors y una comparación de aprendizaje contra un encoder preentrenado chico.
+- **Conocimiento con búsqueda semántica:** el equipo sube PDF, documentos, audio y video. El worker los transcribe (faster-whisper), los parte en fragmentos, calcula los embeddings (e5-small, 384 dimensiones) y los guarda en PostgreSQL con pgvector (HNSW). En cada respuesta van hasta 3 fragmentos al prompt como datos, nunca como instrucciones.
+- **Reglas del equipo** debajo de reglas base con candado, saneadas contra inyección. Si una contradice a las de base, se ignora.
+- **Datos con consentimiento:** un interruptor en la app. Solo se exportan charlas en las que todas las personas dieron su consentimiento, sin crisis y asentadas por 7 días, y pasan por un anonimizador propio pensado para Argentina (nombres, teléfonos, DNI, CUIT, CBU y alias, tarjetas validadas con Luhn, direcciones, más NER de spaCy) con un recall de 0,988 sobre 400 frases de prueba. Las instantáneas son versionadas, y retirar el consentimiento o borrar la cuenta las purga.
+- **Señales de calidad y ejemplos:** las charlas se pueden calificar hasta 7 días después, una señal estricta de "charla buena" solo cuenta la calificación de quien habló sobre un oyente de confianza, y una cola de revisión le permite al equipo etiquetar y reescribir respuestas.
+- **Un gobernador de GPU:** pausa a 75 °C y retoma a 65 °C, corre solo de noche, limita la VRAM al 85 % y pausa en el siguiente paso con un checkpoint, para retomar solo.
+- **Una sección de IA en el backoffice** (solo admin, siempre con 2FA): reglas, un laboratorio que muestra la traza de cada respuesta (qué guard actuó, qué reglas y fragmentos se usaron, la lectura de A1, la latencia y el motor), conocimiento, datos, ejemplos, entrenamientos y versiones de modelos con sus métricas.
+
+Los mismos guards corren antes y después de cualquier motor, y una versión nueva de un modelo solo se activa si pasa una batería de seguridad al 100 %.
 
 ## Decisiones clave
 
@@ -95,7 +118,9 @@ La regla que guió todo es que **el servidor es la autoridad**. El cliente nunca
 | Moderación antes de entregar cada mensaje | Un mensaje dañino no llega nunca, en lugar de borrarse después | Algo más de latencia por mensaje |
 | Créditos y compras validados solo en el servidor | El cliente no puede otorgarse créditos; los recibos se verifican del lado del servidor | Más integración con cada tienda |
 | Solo compras únicas, sin suscripciones | Coherente con un producto de bienestar y con las políticas de las tiendas | Ingreso menos predecible |
-| Proveedor de IA intercambiable | La app no depende de un solo proveedor: en desarrollo usa un mock y en beta, Groq | Una capa de abstracción más que mantener |
+| Motor de IA propio en vez de una API | Aprender el circuito completo, sin depender de un proveedor ni pagar por uso, y con datos que no salen de Eight | Un lenguaje más, entrenamiento en hardware limitado y menor calidad al principio |
+| La API es la dueña de los datos; el motor en Python no toca la base | Autorización, auditoría y purgas en un solo lugar, y el texto crudo queda al lado de la API | Cada función del motor necesita un endpoint interno |
+| Un modelo se activa solo tras una batería de seguridad al 100 % | Ninguna versión llega a las personas sin pasarla | Una salida más lenta para cada versión nueva |
 | Arranque en producción con guards | El servidor se niega a iniciar con secretos débiles, pagos simulados o CORS abierto | Configurar cada entorno lleva más trabajo |
 | Entrega en 8 cortes verticales | Cada corte se puede probar con usuarios reales | Algunas piezas transversales se rehicieron entre cortes |
 
@@ -103,9 +128,9 @@ La regla que guió todo es que **el servidor es la autoridad**. El cliente nunca
 
 En un producto de salud emocional, la seguridad es el centro del producto, no una feature más.
 
-**Oyente de IA con límites.** La IA nunca dice ser humana ni hace diagnósticos. Antes de responder detecta señales de crisis, intentos de inyección de prompts y pedidos fuera de propósito. Tiene un límite de 20 turnos por conversación, presupuestos por usuario y globales en Redis, un filtro de salida y enmascarado de datos de contacto. Lo validé con una batería de pruebas de red-team.
+**Oyente de IA con límites.** La IA nunca dice ser humana ni hace diagnósticos. Antes de responder detecta señales de crisis, intentos de inyección de prompts y pedidos fuera de propósito; después, un filtro de salida y un canario revisan la respuesta. Estos guards corren con cualquier motor y no se editan desde el panel. Atiende como máximo 2 respuestas a la vez; si se pasa, contesta con un mensaje corto de "descanso". Lo validé con una batería de pruebas de red-team.
 
-**IA sin costo y sin retención de datos.** En la beta uso el plan gratuito de Groq con modelos open-weight (`gpt-oss-120b`, con `gpt-oss-20b` de respaldo), configurado para no retener datos. Si se acaba la cuota, el sistema reduce el uso en lugar de generar costos.
+**Una IA propia y privada.** No hay APIs de IA externas. Una charla solo llega a un entrenamiento con consentimiento y después del anonimizador, y se purga si se retira el consentimiento. La cadena de suministro está fijada: dependencias de Python con hashes, modelos fijados a un commit, `trust_remote_code=False`, solo safetensors, imágenes Docker por digest y sin root, y pip-audit, npm audit y gitleaks en CI. Los archivos subidos se validan por sus bytes y se extraen en un subproceso sin red y con límites de CPU, memoria y tiempo. Activar un modelo manda un id de versión, nunca una ruta, y el paquete se verifica por sha256. Activar, exportar o purgar pide el código de 2FA otra vez, y todo queda auditado, también las lecturas. El texto de las charlas nunca va a los logs.
 
 **Ayuda en crisis sin inventar nada.** Los recursos de emergencia viven en el servidor, verificados, con fuente y fecha. Ningún número está escrito en el código de la app, y si un país no tiene datos verificados la lista queda vacía. Con un toque se llama a esos números o a contactos de confianza, pero Eight nunca llama ni manda mensajes por su cuenta.
 
@@ -117,28 +142,29 @@ En un producto de salud emocional, la seguridad es el centro del producto, no un
 
 ## Calidad y operación
 
-- **Tests:** más de 570 automatizados: 205 en la API (Jest), 315 en mobile y 52 en el backoffice. Además, scripts de integración contra Postgres y Redis reales que cubren seguridad, cuentas, IDOR, IA y 2FA del staff.
-- **CI:** corre en cada pull request, con jobs separados para la API, seguridad, mobile y backoffice, y Dependabot para las dependencias.
+- **Tests:** 1.780 automatizados: 750 en la API (Jest), 428 en el motor de IA en Python, 161 en el backoffice y 441 en mobile, más scripts de integración contra Postgres y Redis reales que cubren seguridad, cuentas, IDOR, IA y 2FA del staff.
+- **CI:** corre en cada pull request, con jobs separados para la API, el motor de IA, seguridad, mobile y backoffice, y Dependabot para las dependencias.
 - **Base de datos:** migraciones de TypeORM con un chequeo de drift en CI.
 - **Datos:** backups cifrados con `pg_dump` y una verificación de restore.
 - **Observabilidad:** Sentry opcional y métricas de producto propias, con un mapa de eventos definido antes de instrumentar.
-- **Entorno local:** todo levanta con un solo `docker compose up`, con contratos documentados en OpenAPI y en una especificación del WebSocket.
+- **Entorno local:** todo levanta con un solo `docker compose up` (el motor de IA, con el perfil `ai`), con contratos documentados en OpenAPI y en una especificación del WebSocket.
 - **Versionado:** un endpoint de versión y un guard que pide actualizar la app cuando una versión queda vieja.
 
 ## Estado y próximos pasos
 
-Eight está en **beta cerrada**, con los 8 cortes del MVP terminados y el endurecimiento para producción ya integrado.
+Eight está en **beta cerrada**, con los 8 cortes del MVP terminados y el endurecimiento para producción, la preparación para las tiendas y Eight IA ya integrados.
 
 En curso:
 
-- Publicación en App Store y Google Play: información legal y soporte, versión mínima, manifiesto de privacidad de iOS y firma de release en Android.
-- Compras reales dentro de la app y login con Apple y Google, ya preparados detrás de stubs.
-- Revisión legal de la política de privacidad, los términos y las normas de la comunidad.
+- Publicación en App Store y Google Play: email de soporte, textos legales definitivos, compras reales dentro de la app y login con Apple y Google, ya preparados detrás de stubs.
+- Revisión legal de la política de privacidad, los términos, las normas de la comunidad y el consentimiento para entrenar la IA.
 - Recursos de ayuda en crisis para más países, cada uno con fuente verificada.
 
 ## Aprendizajes
 
 - **Decir qué no hace el producto ahorra más trabajo que cualquier optimización.** Excluir voz, imágenes, feeds y chat anónimo eliminó categorías enteras de riesgo.
 - **Las decisiones escritas escalan.** Los ADRs me permitieron retomar el proyecto después de semanas, o sumar a alguien, sin volver a discutir lo ya resuelto.
-- **Una restricción de costo es una restricción de diseño.** Correr la IA sin costo obligó a diseñar cuotas, modelos de respaldo y degradación controlada, que igual iban a hacer falta en producción.
+- **Construir de cero un modelo chico enseña más que llamar a uno grande.** Escribir a mano el tokenizador, el encoder y el ciclo de entrenamiento deja a la vista cada trade-off, de los datos a la evaluación.
+- **Con datos sensibles, la privacidad se diseña antes que el modelo.** Primero vinieron el consentimiento, el anonimizador y la purga; el modelo vino después.
+- **Los límites del hardware son requisitos.** Una GPU de 6 GB obligó a usar checkpoints, pausar en un paso seguro y retomar solo.
 - **Hay que separar lo bloqueado de lo que se puede avanzar.** Las cuentas de tiendas y la revisión legal dependían de terceros, así que dejé el código listo detrás de stubs para activarlo el día que lleguen.
