@@ -119,10 +119,11 @@ Una herramienta que corre con privilegios de administrador y crea servicios, reg
 
 ## Calidad y operación
 
-Las pruebas unitarias cubren la lógica, pero en la PC real lo que falla son las fronteras entre cuentas, permisos y procesos. Por eso armé tres niveles de prueba.
+Las pruebas unitarias cubren la lógica, pero en la PC real lo que falla son las fronteras entre cuentas, permisos y procesos. Por eso armé cuatro niveles de prueba.
 
 - **Pruebas unitarias:** 150, que corren en cada build. El build falla si no aparece la marca de éxito.
 - **Atacante simulado:** se porta como un programa dañino sin serlo y prueba 151 técnicas en 13 frentes, entre ellos red, robo de credenciales, escape, persistencia y ataques contra el propio SeBox. Nunca envía datos reales: lee 16 bytes de un archivo ajeno para demostrar acceso y cuenta teclas sin registrarlas.
+- **Malware real:** muestras reales, abiertas con SeBox en equipos aislados. Compruebo que registre cada archivo que crean y que corte la salida de sus datos.
 - **Pruebas en Windows real:** un robot de aceptación sin intervención que bloquea, ataca, activa el pánico y cierra, más sesiones con programas reales en una PC de escritorio.
 
 Alrededor está la integración continua: GitHub Actions en Windows compila, corre las pruebas unitarias, arma el instalador y falla si encuentra secretos o certificados en el código, o binarios de prueba en el instalador. Una etiqueta de versión dispara el mismo camino y además comprueba que la versión coincida en los cuatro lugares donde vive.
@@ -141,7 +142,6 @@ SeBox está terminado y funciona en Windows real, con CI verde en la rama princi
 **Falta medir.**
 
 - La corrida completa del atacante simulado en la cuenta de prueba.
-- Muestras de malware real en una VM aislada, con el procedimiento ya escrito.
 - Parte de las pruebas de sobrecarga.
 
 **En proceso de cierre.**

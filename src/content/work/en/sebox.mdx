@@ -119,10 +119,11 @@ A tool that runs with admin rights and creates services, rules and accounts is a
 
 ## Quality and operations
 
-Unit tests cover the logic, but on a real PC what breaks are the boundaries between accounts, permissions and processes. So I built three levels of testing.
+Unit tests cover the logic, but on a real PC what breaks are the boundaries between accounts, permissions and processes. So I built four levels of testing.
 
 - **Unit tests:** 150, run on every build. The build fails if the success marker doesn't show up.
 - **Attack simulator:** behaves like malware without being malware and tries 151 techniques across 13 fronts, among them network, credential theft, escape, persistence and attacks on SeBox itself. It never sends real data: it reads 16 bytes of someone else's file to prove access and counts keystrokes without recording them.
+- **Real malware:** real samples, opened with SeBox on isolated machines. I check that it records every file they create and stops their data from leaving.
 - **Real Windows testing:** a hands-off acceptance robot that locks, attacks, panics and shuts down, plus sessions with real programs on a desktop PC.
 
 Around them sits continuous integration: GitHub Actions on Windows builds, runs the unit tests, packages the installer, and fails on secrets or certificates in the code or test binaries in the installer. A version tag runs the same path and also checks that the version matches in the four places it lives.
@@ -141,7 +142,6 @@ SeBox is built and works on real Windows, with green CI on the main branch. Code
 **Still to measure.**
 
 - A full attack-simulator run inside the test account.
-- Real malware samples in an isolated VM, with the procedure already written.
 - Part of the resource-exhaustion tests.
 
 **Being finalized.**
