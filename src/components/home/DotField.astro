@@ -1,0 +1,323 @@
+---
+/*
+ * The ground under everything after the projects: a full-width dot grid that
+ * keeps the sides of the page alive.
+ *   - At rest, small tokens run along the grid at both sides, turning at
+ *     right angles, like work moving between agents.
+ *   - Near the mouse, dots step aside, grow, and link to their neighbours.
+ *   - Dots stay out of the text column, except faintly around the mouse.
+ * It also lights any [data-band] row from edge to edge on hover; the light
+ * enters and leaves on the side the mouse does.
+ *
+ * One sticky canvas, the size of the viewport, drawn only while on screen.
+ * From 64rem up (below that there are no empty sides). Reduced motion: the
+ * grid is drawn once per scroll or resize and nothing moves.
+ */
+---
+
+<div class="field" data-field>
+  <canvas class="field__canvas" data-field-canvas aria-hidden="true"></canvas>
+  <slot />
+</div>
+
+<script>
+  const GAP = 28; // px between dots, the same grid as the SeBox stage
+  const REACH = 170; // how far the mouse is felt
+  const PUSH = 12;
+  const TOKENS = 5; // per side
+  const SPEED = 3.2; // cells per second
+  const TRAIL = 7; // cells
+  const wide = matchMedia('(min-width: 64rem)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let dispose = () => {};
+
+  interface Token {
+    side: 0 | 1;
+    /** Cells visited, newest last; the token is between the last two. */
+    path: [number, number][];
+    step: number;
+    life: number;
+  }
+
+  function mount(root: HTMLElement) {
+    const canvas = root.querySelector<HTMLCanvasElement>('[data-field-canvas]')!;
+    const ctx = canvas.getContext('2d')!;
+    const column = root.querySelector<HTMLElement>('.container')!;
+    let w = 0;
+    let h = 0;
+    let left = 0; // the text column, in px
+    let right = 0;
+    let color = '';
+    let frame = 0;
+    let last = 0;
+    let visible = false;
+    const mouse = { x: 0, y: 0, on: false, power: 0 };
+    let tokens: Token[] = [];
+
+    const measure = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = root.clientWidth;
+      h = innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const style = getComputedStyle(column);
+      const box = column.getBoundingClientRect();
+      left = box.left + parseFloat(style.paddingLeft) - 20;
+      right = box.right - parseFloat(style.paddingRight) + 20;
+      color = getComputedStyle(root).color;
+      tokens = [];
+    };
+
+    /** Columns of the grid that belong to a side. */
+    const cols = (side: 0 | 1): [number, number] =>
+      side === 0 ? [0, Math.floor((left - GAP / 2) / GAP)] : [Math.ceil((right - GAP / 2) / GAP), Math.floor((w - GAP / 2) / GAP)];
+    const pick = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
+
+    const spawn = (side: 0 | 1, top: number): Token => {
+      const [a, b] = cols(side);
+      const first = Math.ceil(top / GAP);
+      return { side, path: [[pick(a, b), pick(first, first + Math.floor(h / GAP))]], step: 1, life: pick(14, 34) };
+    };
+
+    /** Next cell: mostly straight on, sometimes a turn, never back. */
+    const advance = (t: Token) => {
+      const [a, b] = cols(t.side);
+      const [x, y] = t.path.at(-1)!;
+      const [px, py] = t.path.at(-2) ?? [x, y - 1];
+      const ahead: [number, number] = [x + (x - px), y + (y - py)];
+      const turns: [number, number][] = x === px ? [[x - 1, y], [x + 1, y]] : [[x, y - 1], [x, y + 1]];
+      if (Math.random() < 0.5) turns.reverse();
+      const options = Math.random() < 0.72 ? [ahead, ...turns] : [...turns, ahead];
+      const next = options.find(([nx, ny]) => nx >= a && nx <= b && ny >= 0);
+      if (next) t.path.push(next);
+      if (t.path.length > TRAIL + 1) t.path.shift();
+      t.life--;
+    };
+
+    const draw = (dt: number) => {
+      const box = root.getBoundingClientRect();
+      const top = canvas.getBoundingClientRect().top - box.top; // canvas offset inside the field
+      const end = Math.min(h, box.height - top);
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      mouse.power += ((mouse.on ? 1 : 0) - mouse.power) * Math.min(1, dt * 8);
+      const mx = mouse.x;
+      const my = mouse.y - (box.top + top);
+      const near = mouse.power > 0.01;
+
+      const at = (cx: number, cy: number) => {
+        const x = cx * GAP + GAP / 2;
+        const y = cy * GAP - top;
+        if (!near) return { x, y, k: 0 };
+        const dx = x - mx;
+        const dy = y - my;
+        const d = Math.hypot(dx, dy);
+        const k = d < REACH ? (1 - d / REACH) ** 2 * mouse.power : 0;
+        return { x: x + (d ? (dx / d) * k * PUSH : 0), y: y + (d ? (dy / d) * k * PUSH : 0), k };
+      };
+
+      const rows: [number, number] = [Math.max(1, Math.floor(top / GAP)), Math.floor((top + end) / GAP)];
+      const columns = Math.floor((w - GAP / 2) / GAP);
+      for (let cy = rows[0]; cy <= rows[1]; cy++) {
+        for (let cx = 0; cx <= columns; cx++) {
+          const x = cx * GAP + GAP / 2;
+          const inside = x > left && x < right;
+          // Skip the text column unless the mouse is close.
+          if (inside && (!near || Math.abs(x - mx) > REACH || Math.abs(cy * GAP - top - my) > REACH)) continue;
+          const p = at(cx, cy);
+          if (inside && !p.k) continue;
+          const quiet = inside ? 0.28 : 1;
+          ctx.globalAlpha = inside ? p.k * quiet : 0.2 + p.k * 0.8;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.1 + p.k * 2.2, 0, 7);
+          ctx.fill();
+          if (p.k > 0.12) {
+            ctx.globalAlpha = p.k * 0.5 * quiet;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (const [nx, ny] of [[cx + 1, cy], [cx, cy + 1]]) {
+              const q = at(nx, ny);
+              if (q.k < 0.05) continue;
+              ctx.moveTo(p.x, p.y);
+              ctx.lineTo(q.x, q.y);
+            }
+            ctx.stroke();
+          }
+        }
+      }
+
+      if (still.matches) return;
+      const [a, b] = cols(0);
+      if (b - a >= 1) {
+        while (tokens.length < TOKENS * 2) tokens.push(spawn((tokens.length % 2) as 0 | 1, top));
+        tokens = tokens.map((t) => {
+          t.step += dt * SPEED;
+          while (t.step >= 1) {
+            t.step -= 1;
+            advance(t);
+          }
+          const y = t.path.at(-1)![1] * GAP - top;
+          return t.life <= -TRAIL || y < -GAP * 4 || y > h + GAP * 4 ? spawn(t.side, top) : t;
+        });
+        ctx.lineWidth = 1.5;
+        for (const t of tokens) {
+          const fade = Math.min(1, Math.max(0, (t.life + TRAIL) / TRAIL), t.path.length / 3);
+          const pts = t.path.map(([cx, cy]) => at(cx, cy));
+          const head = pts.at(-1)!;
+          const prev = pts.at(-2) ?? head;
+          const tip = { x: prev.x + (head.x - prev.x) * t.step, y: prev.y + (head.y - prev.y) * t.step };
+          if (tip.y > end) continue;
+          const trail = [...pts.slice(0, -1), tip];
+          for (let i = 1; i < trail.length; i++) {
+            ctx.globalAlpha = fade * 0.55 * (i / trail.length);
+            ctx.beginPath();
+            ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+            ctx.lineTo(trail[i].x, trail[i].y);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = fade;
+          ctx.beginPath();
+          ctx.arc(tip.x, tip.y, 3.5, 0, 7);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0);
+      last = now;
+      draw(dt);
+      frame = requestAnimationFrame(tick);
+    };
+    const update = () => {
+      cancelAnimationFrame(frame);
+      const run = visible && wide.matches && !still.matches;
+      root.toggleAttribute('data-running', run);
+      if (run) {
+        last = performance.now();
+        frame = requestAnimationFrame(tick);
+      } else if (visible && wide.matches) draw(0);
+    };
+    const refresh = () => {
+      if (wide.matches) measure();
+      update();
+    };
+
+    const stop = new AbortController();
+    const { signal } = stop;
+    const seen = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      update();
+    });
+    seen.observe(root);
+    const themed = new MutationObserver(() => {
+      color = getComputedStyle(root).color;
+      update();
+    });
+    themed.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    addEventListener('resize', refresh, { signal });
+    addEventListener('scroll', () => still.matches && update(), { signal, passive: true });
+    still.addEventListener('change', refresh, { signal });
+    root.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'mouse' || still.matches) return;
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        mouse.on = true;
+        root.dataset.near = '';
+      },
+      { signal, passive: true },
+    );
+    root.addEventListener(
+      'pointerleave',
+      () => {
+        mouse.on = false;
+        delete root.dataset.near;
+      },
+      { signal },
+    );
+    // Row light: remember which edge the mouse crossed.
+    root.querySelectorAll<HTMLElement>('[data-band]').forEach((row) => {
+      const edge = (e: PointerEvent) => {
+        const r = row.getBoundingClientRect();
+        row.style.setProperty('--edge', e.clientY < r.top + r.height / 2 ? 'top' : 'bottom');
+      };
+      row.addEventListener('pointerenter', edge, { signal });
+      row.addEventListener('pointerleave', edge, { signal });
+    });
+    refresh();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      stop.abort();
+      seen.disconnect();
+      themed.disconnect();
+    };
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    dispose();
+    const root = document.querySelector<HTMLElement>('[data-field]');
+    dispose = root ? mount(root) : () => {};
+  });
+  document.addEventListener('astro:before-swap', () => {
+    dispose();
+    dispose = () => {};
+  });
+</script>
+
+<style>
+  .field {
+    position: relative;
+    isolation: isolate;
+    overflow-x: clip;
+    color: var(--fg);
+  }
+
+  .field__canvas {
+    position: sticky;
+    z-index: -1;
+    inset-block-start: 0;
+    display: none;
+    inline-size: 100%;
+    max-inline-size: none;
+    block-size: 100vh;
+    margin-block-end: -100vh;
+    pointer-events: none;
+  }
+
+  @media (min-width: 64rem) {
+    .field__canvas {
+      display: block;
+    }
+  }
+
+  /* ---------- Rows that light up from edge to edge ---------- */
+  .field :global([data-band]) {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .field :global([data-band])::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline: calc(50% - 50vw);
+    background: color-mix(in srgb, var(--fg) 6%, var(--bg));
+    scale: 1 0;
+    transform-origin: 50% var(--edge, top);
+    transition: scale var(--dur-mid) var(--ease-out);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .field :global([data-band]:hover)::before {
+      scale: 1 1;
+    }
+  }
+</style>

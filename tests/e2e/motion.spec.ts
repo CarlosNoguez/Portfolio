@@ -212,3 +212,68 @@ test('the language thumb slides on a language change and only then', async ({ pa
   await page.locator('[data-world="sebox"] .sebox-cta').first().evaluate((a: HTMLElement) => a.click());
   expect((await vt(page)).some((a) => a.pseudo.includes('lang-'))).toBe(false);
 });
+
+test('the ownership line keeps a token travelling', async ({ page }) => {
+  await page.goto(EN);
+  const x = () =>
+    page.locator('[data-ownership="hero"] .own__list').evaluate((e) => {
+      const a = document.getAnimations().find((n) => (n as CSSAnimation).animationName === 'own-loop-travel');
+      a!.pause();
+      const read = (ms: number) => {
+        a!.currentTime = Number(a!.effect!.getTiming().delay) + ms;
+        return parseFloat(getComputedStyle(e, '::after').translate) / e.clientWidth;
+      };
+      return [read(0), read(4999), a!.effect!.getTiming().iterations];
+    });
+  const [start, end, times] = await x();
+  expect(start).toBeCloseTo(1 / 14, 2);
+  expect(end).toBeCloseTo(13 / 14, 2);
+  expect(times).toBe(Infinity);
+});
+
+test.describe('dot field', () => {
+  const ink = (page: Page) =>
+    page.locator('[data-field-canvas]').evaluate((c: HTMLCanvasElement) => {
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let i = 3; i < d.length; i += 4) sum += d[i];
+      return sum;
+    });
+
+  test('fills the sides on wide screens and answers the mouse', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(EN);
+    await page.locator('#how-i-work').scrollIntoViewIfNeeded();
+    await expect.poll(() => ink(page)).toBeGreaterThan(0);
+    await expect(page.locator('[data-field]')).toHaveAttribute('data-running', '');
+    await page.mouse.move(60, 450);
+    await expect(page.locator('[data-field]')).toHaveAttribute('data-near', '');
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('[data-field]')).not.toHaveAttribute('data-running', '');
+  });
+
+  test('is still under reduced motion and absent on phones', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(EN);
+    await page.locator('#how-i-work').scrollIntoViewIfNeeded();
+    await expect.poll(() => ink(page)).toBeGreaterThan(0);
+    const before = await ink(page);
+    await page.mouse.move(60, 450);
+    await page.waitForTimeout(300);
+    expect(await ink(page)).toBe(before);
+    await expect(page.locator('[data-field]')).not.toHaveAttribute('data-running', '');
+    await page.setViewportSize({ width: 375, height: 700 });
+    await expect(page.locator('[data-field-canvas]')).toBeHidden();
+  });
+
+  test('a hovered row lights up from edge to edge', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(EN);
+    const row = page.locator('.how__item').nth(1);
+    await row.hover();
+    await expect.poll(() => row.evaluate((e) => getComputedStyle(e, '::before').scale)).toBe('1');
+    expect(await row.evaluate((e) => parseFloat(getComputedStyle(e, '::before').width))).toBeGreaterThanOrEqual(1425);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+});

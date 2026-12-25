@@ -5,9 +5,10 @@
  * sends one piece back, and everything ends in a decision.
  *
  * Without JS the stages are links to five visible paragraphs. The script
- * turns them into tabs (arrows, Home and End move and select) and plays the
- * route once when it comes into view. The route never changes the panel, so
- * the text stays still while it is read; any click or key stops it.
+ * turns them into tabs (arrows, Home and End move and select) and keeps the
+ * work moving along the route for as long as it is on screen. The route never
+ * changes the panel, so the text stays still while it is read. Nothing moves
+ * under prefers-reduced-motion.
  */
 import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
@@ -65,17 +66,13 @@ const lanes = [44, 60, 76];
         ))
       }
     </div>
-    <button type="button" class="ai__replay" data-replay>
-      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5.5H10" /></svg>
-      {s.replay}
-    </button>
   </div>
 </section>
 
 <script>
-  const TOTAL = 5200;
+  const TOTAL = 5200; // one round, in ms
+  const CYCLE = 6200; // with the pause before the next
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let observer: IntersectionObserver | undefined;
   const stops = new Set<() => void>();
 
   type Leg = [path: string, from: number, to: number, a?: number, b?: number];
@@ -123,19 +120,9 @@ const lanes = [44, 60, 76];
     };
     select(0);
 
-    let playing: Animation[] = [];
-    const stop = () => {
-      playing.forEach((a) => a.cancel());
-      playing = [];
-      delete root.dataset.playing;
-    };
-    stops.add(stop);
-
-    const play = () => {
-      stop();
-      if (reduced()) return;
-      root.dataset.playing = '';
-      playing = tokens.map((token, i) => {
+    if (!reduced()) {
+      const loop = { duration: CYCLE, iterations: Infinity };
+      const playing = tokens.map((token, i) => {
         const frames: Keyframe[] = [];
         for (const [id, from, to, a = 0, b = 1] of ROUTES[i]) {
           const line = path(id);
@@ -144,32 +131,44 @@ const lanes = [44, 60, 76];
           for (let n = 0; n <= steps; n++) {
             const p = line.getPointAtLength(length * (a + ((b - a) * n) / steps));
             frames.push({
-              offset: (from + ((to - from) * n) / steps) / TOTAL,
+              offset: (from + ((to - from) * n) / steps) / CYCLE,
               transform: `translate(${(p.x / 10).toFixed(2)}%, ${p.y.toFixed(1)}px)`,
               opacity: 1,
             });
           }
         }
-        return token.animate(frames, { duration: TOTAL });
+        // The tokens merge into the decision, and the next round starts.
+        const { transform } = frames.at(-1)!;
+        frames.push({ offset: (TOTAL + 150) / CYCLE, transform, opacity: 0 }, { offset: 1, transform, opacity: 0 });
+        return token.animate(frames, loop);
       });
-      const main = playing[0];
       for (const tab of tabs)
-        for (const delay of LIT[tab.dataset.stage!])
-          for (const node of tab.querySelectorAll('.ai__node'))
+        for (const at of LIT[tab.dataset.stage!])
+          for (const node of tab.querySelectorAll('.ai__node')) {
+            const t = (ms: number) => (at + ms) / CYCLE;
             playing.push(
-              node.animate([{ scale: 1 }, { scale: 1.45, offset: 0.35 }, { scale: 1 }], {
-                duration: 420,
-                delay,
-                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-              }),
+              node.animate(
+                [{ scale: 1 }, { scale: 1, offset: t(0) }, { scale: 1.45, offset: t(150) }, { scale: 1, offset: t(420) }, { scale: 1 }],
+                { ...loop, composite: at === LIT[tab.dataset.stage!][0] ? 'replace' : 'accumulate' },
+              ),
             );
-      main.onfinish = stop;
-    };
+          }
+      // Runs only while it can be seen.
+      playing.forEach((a) => a.pause());
+      const observer = new IntersectionObserver(([entry]) => {
+        root.toggleAttribute('data-playing', entry.isIntersecting);
+        playing.forEach((a) => (entry.isIntersecting ? a.play() : a.pause()));
+      });
+      observer.observe(root.querySelector('.ai__flow')!);
+      stops.add(() => {
+        observer.disconnect();
+        playing.forEach((a) => a.cancel());
+      });
+    }
 
     tabs.forEach((tab, i) => {
       tab.addEventListener('click', (e) => {
         e.preventDefault();
-        stop();
         select(i);
       });
       tab.addEventListener('keydown', (e) => {
@@ -183,31 +182,17 @@ const lanes = [44, 60, 76];
         }[e.key];
         if (to === undefined) return;
         e.preventDefault();
-        stop();
         select(to);
         tabs[to].focus();
       });
     });
-    root.querySelector('[data-replay]')!.addEventListener('click', play);
     root.dataset.ready = '';
-
-    if (reduced() || !('IntersectionObserver' in window)) return;
-    observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.intersectionRatio < 0.6) return;
-        observer?.disconnect();
-        play();
-      },
-      { threshold: 0.6 },
-    );
-    observer.observe(list);
   }
 
   document.addEventListener('astro:page-load', () => {
     document.querySelectorAll<HTMLElement>('[data-ai]:not([data-ready])').forEach(init);
   });
   document.addEventListener('astro:before-swap', () => {
-    observer?.disconnect();
     stops.forEach((stop) => stop());
     stops.clear();
   });
@@ -415,60 +400,9 @@ const lanes = [44, 60, 76];
       translate var(--dur-mid) var(--ease-out);
   }
 
-  .ai__replay {
-    display: none;
-    align-items: center;
-    gap: 0.5rem;
-    justify-self: start;
-    align-self: start;
-    min-block-size: 2.75rem;
-    padding: 0.5rem 0;
-    border: 0;
-    background: none;
-    color: var(--muted);
-    font-size: var(--step--1);
-    font-weight: 500;
-    transition:
-      color var(--dur-fast) var(--ease-out),
-      scale var(--dur-mid) var(--ease-spring);
-  }
-
-  [data-ready] .ai__replay {
-    display: inline-flex;
-  }
-
-  .ai__replay:hover {
-    color: var(--fg);
-  }
-
-  .ai__replay:active {
-    scale: var(--press);
-    transition-duration: var(--dur-press);
-  }
-
-  .ai__replay svg {
-    inline-size: 1rem;
-    block-size: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.5;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [data-ready] .ai__replay {
-      display: none;
-    }
-  }
-
   @media (max-width: 47.99rem) {
     .ai__loop-label {
       display: none;
-    }
-  }
-
-  @media (min-width: 48rem) {
-    .ai__foot {
-      grid-template-columns: minmax(0, 1fr) auto;
     }
   }
 </style>

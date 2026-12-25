@@ -6,7 +6,9 @@
  *
  * The one orchestrated motion moment: on the first load of the home in a
  * document, the ownership rail draws left to right and each node pops in as
- * the rail reaches it (≈1.9 s). Nothing else in the hero moves.
+ * the rail reaches it (≈1.9 s). After that a token keeps travelling from the
+ * first stage to the last, and each node answers as it passes, like the
+ * route in "How I build with AI".
  *
  * How "once" works: the animation is plain CSS, gated on
  * `html.js:not([data-hero-seen])`. The inline script below records in
@@ -351,8 +353,73 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
     }
   }
 
+  /* ---------- The token that keeps travelling ----------
+     .own is a size container, so 100cqi is the drawing's width: the rail runs
+     from 1/14 to 13/14 of it. 5 s of travel in a 6.5 s cycle. */
+  @keyframes own-loop-travel {
+    0% {
+      opacity: 0;
+      translate: calc(100cqi / 14) 0;
+    }
+
+    3% {
+      opacity: 1;
+    }
+
+    76.92% {
+      opacity: 1;
+      translate: calc(1300cqi / 14) 0;
+    }
+
+    80%,
+    100% {
+      opacity: 0;
+      translate: calc(1300cqi / 14) 0;
+    }
+  }
+
+  @keyframes own-loop-ping {
+    0%,
+    7%,
+    100% {
+      scale: 1;
+    }
+
+    2.5% {
+      scale: 1.4;
+    }
+  }
+
+  .hero {
+    --loop-delay: 600ms;
+  }
+
+  .hero :global(.own__list)::after {
+    content: '';
+    position: absolute;
+    z-index: 2;
+    inset-block-start: calc(var(--above) + var(--node) / 2 - 5px);
+    inset-inline-start: -5px;
+    inline-size: 10px;
+    block-size: 10px;
+    border-radius: 50%;
+    background: var(--fg);
+    box-shadow: 0 0 0 3px var(--bg);
+    opacity: 0;
+    pointer-events: none;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
+    .hero :global(.own__list)::after {
+      animation: own-loop-travel 6500ms linear var(--loop-delay) infinite;
+    }
+
+    .hero :global(.own__node) {
+      animation: own-loop-ping 6500ms var(--ease-out) calc(var(--loop-delay) + var(--t) * 5000ms) infinite;
+    }
+
     :global(html.js:not([data-hero-seen])) .hero {
+      --loop-delay: 2500ms;
       --lead-ms: 300ms;
       --draw-ms: 1600ms;
     }
@@ -363,8 +430,9 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
 
     /* Each node pops as the rail reaches it (--t: its place on the rail). */
     :global(html.js:not([data-hero-seen])) .hero :global(.own__node) {
-      animation: own-pop 450ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
-      animation-delay: calc(var(--lead-ms) + var(--t) * var(--draw-ms) * 0.85);
+      animation:
+        own-pop 450ms var(--ease-spring) calc(var(--lead-ms) + var(--t) * var(--draw-ms) * 0.85) both,
+        own-loop-ping 6500ms var(--ease-out) calc(var(--loop-delay) + var(--t) * 5000ms) infinite;
     }
 
     :global(html.js:not([data-hero-seen])) .hero :global(.own__label) {

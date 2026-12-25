@@ -115,7 +115,9 @@ test.describe('home: hero', () => {
         () =>
           document.getAnimations().filter((a) => {
             const t = (a.effect as KeyframeEffect | null)?.target as Element | null;
-            return !!t?.closest('[data-hero]');
+            // The intro plays once; the travelling token (own-loop-*) never stops.
+            const loop = (a as CSSAnimation).animationName?.startsWith('own-loop');
+            return !loop && !!t?.closest('[data-hero]');
           }).length,
       );
     expect(await heroAnimations()).toBeGreaterThan(0);

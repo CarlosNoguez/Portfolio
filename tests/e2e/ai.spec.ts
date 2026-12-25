@@ -29,15 +29,20 @@ test('tabs work with mouse and arrows', async ({ page }) => {
   await expect(tabs.nth(0)).toBeFocused();
 });
 
-test('plays once on entry, a click interrupts, replay restarts', async ({ page }) => {
+test('loops while on screen, with no replay button, and choosing a stage does not stop it', async ({ page }) => {
   await page.goto(EN);
+  const states = () =>
+    ai(page).locator('[data-token]').evaluateAll((els) =>
+      els.flatMap((e) => e.getAnimations().map((a) => `${a.playState} ${a.effect!.getTiming().iterations}`)));
+  expect(new Set(await states())).toEqual(new Set(['paused Infinity']));
   await ai(page).getByRole('tablist').scrollIntoViewIfNeeded();
-  await expect(ai(page)).toHaveAttribute('data-playing', '');
+  await expect.poll(async () => new Set(await states())).toEqual(new Set(['running Infinity']));
+  await expect(ai(page).getByRole('button')).toHaveCount(0);
   await ai(page).getByRole('tab').nth(4).click();
-  await expect(ai(page)).not.toHaveAttribute('data-playing', '');
   await expect(ai(page).getByRole('tabpanel')).toContainText('I make the call');
-  await ai(page).getByRole('button', { name: 'Replay' }).click();
-  await expect(ai(page)).toHaveAttribute('data-playing', '');
+  expect(new Set(await states())).toEqual(new Set(['running Infinity']));
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(async () => new Set(await states())).toEqual(new Set(['paused Infinity']));
 });
 
 test('still works after leaving and coming back', async ({ page }) => {
@@ -50,13 +55,13 @@ test('still works after leaving and coming back', async ({ page }) => {
   await expect(ai(page).getByRole('tab').nth(2)).toHaveAttribute('aria-selected', 'true');
 });
 
-test('reduced motion never plays and hides replay', async ({ page }) => {
+test('reduced motion never plays', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(EN);
   await ai(page).getByRole('tablist').scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   await expect(ai(page)).not.toHaveAttribute('data-playing', '');
-  await expect(ai(page).getByRole('button', { name: 'Replay' })).toBeHidden();
+  expect(await ai(page).locator('[data-token]').evaluateAll((e) => e.flatMap((x) => x.getAnimations()).length)).toBe(0);
 });
 
 test.describe('without JavaScript', () => {

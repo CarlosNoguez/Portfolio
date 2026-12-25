@@ -30,7 +30,6 @@ export const home: Record<Lang, HomeStrings> = {
         'I run AI agents the way I’d run a team: I define, split the work, verify and decide. This is how I built Eight and SeBox.',
       tabsLabel: 'Stages of the process',
       loopLabel: 'Fixes',
-      replay: 'Replay',
       stages: [
         {
           id: 'define',
@@ -181,7 +180,6 @@ export const home: Record<Lang, HomeStrings> = {
         'Orquesto agentes de IA como a un equipo: defino, reparto, verifico y decido. Así construí Eight y SeBox.',
       tabsLabel: 'Etapas del proceso',
       loopLabel: 'Correcciones',
-      replay: 'Ver de nuevo',
       stages: [
         {
           id: 'define',

@@ -97,7 +97,6 @@ export interface HomeStrings {
     intro: string;
     tabsLabel: string;
     loopLabel: string;
-    replay: string;
     stages: { id: AiStage; label: string; title: string; body: string }[];
   };
   howIWork: { title: string; body: string }[];
