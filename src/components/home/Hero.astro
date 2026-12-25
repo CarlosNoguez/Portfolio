@@ -21,7 +21,7 @@ import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
 import { contact } from '../../i18n/ui';
 import OwnershipLine from '../OwnershipLine.astro';
-import portrait from '../../assets/carlos-cutout.png';
+import portrait from '../../assets/carlos-portrait.png';
 
 interface Props {
   lang: Lang;
@@ -277,7 +277,8 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
   }
 
   :global(:root[data-theme='dark']) .hero__portrait img {
-    filter: grayscale(1) brightness(0.88) contrast(1.05);
+    /* Lifts the dark hair and shirt off the dark page. */
+    filter: grayscale(1) contrast(0.82) brightness(1.1);
   }
 
   .hero__rail {
