@@ -112,6 +112,9 @@
   --dur-fast: 160ms;
   --dur-mid: 320ms;
   --dur-slow: 600ms;
+  --press: 0.96;          /* scale of a control while it is held down */
+  --dur-press: 90ms;
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1); /* release, lock, check */
 
   /* ---- Focus ----
      global.css draws the ring with var(--focus, var(--accent)), read per
@@ -244,4 +247,10 @@
   background-color: var(--sebox-night);
   color: var(--sebox-text);
   font-family: var(--font-sebox);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --press: 1;
+  }
 }

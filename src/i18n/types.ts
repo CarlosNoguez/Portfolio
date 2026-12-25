@@ -10,6 +10,9 @@ export type OwnershipStage =
   | 'security'
   | 'release';
 
+/** Stages of the AI workflow, in order. */
+export type AiStage = 'define' | 'split' | 'review' | 'test' | 'decide';
+
 /** Interface strings shared by every page (header, footer, common UI). */
 export interface UIStrings {
   /** Text of the skip link that jumps to #main. */
@@ -34,6 +37,7 @@ export interface UIStrings {
   nav: {
     label: string;
     projects: string;
+    ai: string;
     experience: string;
     contact: string;
     downloadCv: string;
@@ -47,6 +51,10 @@ export interface UIStrings {
     opensInNewTab: string;
     /** sr-only suffix for mailto links, with its leading space. */
     emailSuffix: string;
+    /** Copy-email button: at rest, done, and when the clipboard is refused. */
+    copyEmail: string;
+    copied: string;
+    copyFailed: string;
   };
   /** Copy that belongs to the product worlds (home and case-study tops). */
   worlds: {
@@ -71,6 +79,8 @@ export interface HomeStrings {
   heroName: string;
   heroStatement: string;
   heroSpecialty: string;
+  /** One line on working with AI agents, under the specialty. */
+  heroAi: string;
   /** The positioning line under the name: role, then focus. */
   heroRole: string;
   heroFocus: string;
@@ -81,6 +91,15 @@ export interface HomeStrings {
   /** One sentence under the "Personal projects" heading. */
   projectsIntro: string;
   readCaseStudy: string;
+  /** "How I build with AI": intro, diagram labels and one panel per stage. */
+  aiBuild: {
+    heading: string;
+    intro: string;
+    tabsLabel: string;
+    loopLabel: string;
+    replay: string;
+    stages: { id: AiStage; label: string; title: string; body: string }[];
+  };
   howIWork: { title: string; body: string }[];
   howIWorkHeading: string;
   experienceHeading: string;

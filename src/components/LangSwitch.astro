@@ -1,6 +1,6 @@
 ---
 import type { Lang } from '../i18n/ui';
-import { altLangPath, otherLang, t } from '../i18n/ui';
+import { altLangPath, languages, t } from '../i18n/ui';
 
 interface Props {
   lang: Lang;
@@ -9,35 +9,107 @@ interface Props {
 }
 
 const { lang, altPath = altLangPath(Astro.url.pathname) } = Astro.props;
-const other = otherLang(lang);
 const strings = t(lang);
+const order: Lang[] = ['en', 'es'];
 ---
 
-<nav class="lang-switch" aria-label={strings.languageNavLabel}>
-  <a href={altPath} hreflang={other} lang={other}>{strings.otherLanguageName}</a>
+<nav class="lang-switch" data-current={lang} aria-label={strings.languageNavLabel}>
+  <span class="lang-switch__thumb" data-lang-thumb aria-hidden="true"></span>
+  {
+    order.map((l) =>
+      l === lang ? (
+        <span class="lang-switch__item" data-l={l} aria-current="true">{l.toUpperCase()}</span>
+      ) : (
+        <a class="lang-switch__item" data-l={l} href={altPath} hreflang={l} lang={l} aria-label={`${l.toUpperCase()}, ${languages[l]}`}>{l.toUpperCase()}</a>
+      ),
+    )
+  }
 </nav>
 
 <style>
-  /* A quiet text link next to the CV pill: grey, ink on hover, 44px target. */
-  .lang-switch a {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: 2.75rem;
-    padding-inline: 0.5rem;
-    color: var(--muted);
-    font-size: var(--step--1);
-    font-weight: 500;
-    letter-spacing: var(--tracking-ui);
-    text-decoration: underline;
-    text-decoration-color: transparent;
-    text-underline-offset: 0.3em;
-    transition:
-      color var(--dur-fast) var(--ease-out),
-      text-decoration-color var(--dur-fast) var(--ease-out);
+  /* EN / ES in a fixed order. The ink thumb marks the current language and,
+     as a named view transition, slides across when the language changes.
+     The names exist only then (html[data-lang-swap], set in Base.astro): on
+     other navigations the header may be scrolled away. The
+     pill is 32px tall inside a 44px target. */
+  .lang-switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 2.25rem);
+    margin-inline: 0.25rem;
+    isolation: isolate;
   }
 
-  .lang-switch a:hover {
+  .lang-switch::before {
+    content: '';
+    position: absolute;
+    inset: 0.375rem 0;
+    z-index: -2;
+    border: var(--hairline) solid var(--rule);
+    border-radius: var(--radius-pill);
+  }
+
+  .lang-switch__thumb {
+    position: absolute;
+    z-index: -1;
+    inset-block: 0.375rem;
+    inset-inline-start: 0;
+    inline-size: 50%;
+    border-radius: var(--radius-pill);
+    background: var(--fg);
+  }
+
+  :global(html[data-lang-swap]) .lang-switch__thumb {
+    view-transition-name: lang-thumb;
+  }
+
+  .lang-switch[data-current='es'] .lang-switch__thumb {
+    inset-inline-start: 50%;
+  }
+
+  .lang-switch__item {
+    display: grid;
+    place-items: center;
+    min-block-size: 2.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  /* Named too, so the letters stay above the thumb while it slides. */
+  :global(html[data-lang-swap]) [data-l='en'] {
+    view-transition-name: lang-en;
+  }
+
+  :global(html[data-lang-swap]) [data-l='es'] {
+    view-transition-name: lang-es;
+  }
+
+  .lang-switch__item[aria-current] {
+    color: var(--bg);
+  }
+
+  a.lang-switch__item:hover {
     color: var(--fg);
-    text-decoration-color: currentColor;
+  }
+
+  a.lang-switch__item:focus-visible {
+    outline-offset: -4px;
+    border-radius: var(--radius-pill);
+  }
+
+  @media (max-width: 26rem) {
+    .lang-switch {
+      grid-template-columns: repeat(2, 1.875rem);
+      margin-inline: 0;
+    }
+  }
+
+  :global(::view-transition-group(lang-thumb)) {
+    animation-duration: var(--dur-mid);
+    animation-timing-function: var(--ease-switch);
   }
 </style>

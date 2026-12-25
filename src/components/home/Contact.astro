@@ -6,6 +6,7 @@
  */
 import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
+import CopyEmail from '../CopyEmail.astro';
 import { assetPath, contact } from '../../i18n/ui';
 
 interface Props {
@@ -24,6 +25,7 @@ const [user, domain] = contact.email.split('@');
   <p class="contact__email">
     <a href={`mailto:${contact.email}`}>{user}<wbr />@{domain}</a>
   </p>
+  <CopyEmail lang={lang} />
 
   <div class="contact__foot">
     <ul class="contact__links" role="list">

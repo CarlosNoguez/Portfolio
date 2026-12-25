@@ -126,36 +126,51 @@ const ogImageUrl = new URL(/^https?:/.test(ogImage) ? ogImage : assetPath(ogImag
        *   - back/forward to any other page: keep the current case's title,
        *     only if it is on screen;
        *   - a push to any other page (e.g. "Back to home"): nothing morphs.
+       * The product shot (`shot-<slug>`) travels with the title, but only into
+       * a case page and only when it is on screen: an image flying in from
+       * far off the viewport reads as a glitch.
        * The other names are cleared on the old page before its snapshot
        * (astro:before-preparation) and on the incoming document (before-swap).
        */
-      let keep: string | null = null;
+      const NAMED = /^(project|shot)-/;
+      let keep = new Set<string>();
       const named = (root: ParentNode) =>
         [...root.querySelectorAll<HTMLElement>('[data-astro-transition-scope]')].filter((el) =>
-          getComputedStyle(el).viewTransitionName.startsWith('project-'),
+          NAMED.test(getComputedStyle(el).viewTransitionName),
         );
       const onScreen = (el: HTMLElement) => {
         const r = el.getBoundingClientRect();
         return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
       };
+      // EN / ES: name the header pill's parts only when the language changes.
+      const isEs = (path: string) => /\/es\//.test(path);
+      let langSwap = false;
       document.addEventListener('astro:before-preparation', (e) => {
+        langSwap = isEs(e.to.pathname) !== isEs(location.pathname);
+        document.documentElement.toggleAttribute('data-lang-swap', langSwap);
         const slug = e.to.pathname.match(/\/work\/([^/]+)\/$/)?.[1];
         const current = location.pathname.match(/\/work\/([^/]+)\/$/)?.[1];
-        keep = slug ? `project-${slug}` : e.navigationType === 'traverse' && current ? `project-${current}` : null;
-        for (const el of named(document)) {
+        const title = slug ?? (e.navigationType === 'traverse' ? current : undefined);
+        keep = new Set(title ? [`project-${title}`] : []);
+        const els = named(document).map((el) => ({ el, name: getComputedStyle(el).viewTransitionName }));
+        if (slug && els.some(({ el, name }) => name === `shot-${slug}` && onScreen(el))) keep.add(`shot-${slug}`);
+        for (const { el, name } of els) {
           const off = !slug && !onScreen(el);
-          if (getComputedStyle(el).viewTransitionName !== keep || off) el.style.viewTransitionName = 'none';
+          if (!keep.has(name) || off) el.style.viewTransitionName = 'none';
         }
       });
       document.addEventListener('astro:before-swap', (e) => {
+        e.newDocument.documentElement.toggleAttribute('data-lang-swap', langSwap);
+        // Kept until the animation ends: the new page is captured after the swap.
+        const done = () => document.documentElement.removeAttribute('data-lang-swap');
+        e.viewTransition.finished.then(done, done);
         // The new document has no layout yet: match by the scope's CSS rule.
+        const css = [...e.newDocument.querySelectorAll('style')].map((s) => s.textContent ?? '');
         e.newDocument.querySelectorAll<HTMLElement>('[data-astro-transition-scope]').forEach((el) => {
           const scope = el.dataset.astroTransitionScope!;
-          const rule = [...e.newDocument.querySelectorAll('style')]
-            .map((s) => s.textContent ?? '')
-            .find((css) => css.includes(scope));
+          const rule = css.find((c) => c.includes(scope));
           const name = rule?.match(new RegExp(`${scope}[^}]*view-transition-name:\\s*([\\w-]+)`))?.[1];
-          if (name?.startsWith('project-') && name !== keep) el.style.viewTransitionName = 'none';
+          if (name && NAMED.test(name) && !keep.has(name)) el.style.viewTransitionName = 'none';
         });
       });
     </script>

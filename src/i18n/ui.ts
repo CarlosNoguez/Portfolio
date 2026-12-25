@@ -41,6 +41,7 @@ export const ui: Record<Lang, UIStrings> = {
     nav: {
       label: 'Main',
       projects: 'Projects',
+      ai: 'AI',
       experience: 'Experience',
       contact: 'Contact',
       downloadCv: 'Download CV',
@@ -51,6 +52,9 @@ export const ui: Record<Lang, UIStrings> = {
       visitWebsite: 'Visit the website',
       opensInNewTab: ' (opens in a new tab)',
       emailSuffix: ' (email)',
+      copyEmail: 'Copy email',
+      copied: 'Copied',
+      copyFailed: 'Email selected, copy it',
     },
     worlds: {
       eight: {
@@ -87,6 +91,7 @@ export const ui: Record<Lang, UIStrings> = {
     nav: {
       label: 'Principal',
       projects: 'Proyectos',
+      ai: 'IA',
       experience: 'Experiencia',
       contact: 'Contacto',
       downloadCv: 'Descargar CV',
@@ -97,6 +102,9 @@ export const ui: Record<Lang, UIStrings> = {
       visitWebsite: 'Visitar el sitio',
       opensInNewTab: ' (se abre en una pestaña nueva)',
       emailSuffix: ' (correo)',
+      copyEmail: 'Copiar email',
+      copied: 'Copiado',
+      copyFailed: 'Email seleccionado, copialo',
     },
     worlds: {
       eight: {

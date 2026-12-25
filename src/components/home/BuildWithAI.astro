@@ -1,0 +1,474 @@
+---
+/*
+ * "How I build with AI": the five stages of working with agents, drawn as a
+ * rail like the ownership line. The work splits into three agents, review
+ * sends one piece back, and everything ends in a decision.
+ *
+ * Without JS the stages are links to five visible paragraphs. The script
+ * turns them into tabs (arrows, Home and End move and select) and plays the
+ * route once when it comes into view. The route never changes the panel, so
+ * the text stays still while it is read; any click or key stops it.
+ */
+import type { Lang } from '../../i18n/types';
+import { home } from '../../i18n/home';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const s = home[lang].aiBuild;
+// The three agents, by height on the drawing. The first one gets sent back.
+const lanes = [44, 60, 76];
+---
+
+<section class="container section ai" id="ai" data-ai aria-labelledby="ai-heading">
+  <div class="ai__head">
+    <h2 class="section-title" id="ai-heading">{s.heading}</h2>
+    <p class="ai__intro">{s.intro}</p>
+  </div>
+
+  <div class="ai__flow">
+    {/* x is a percentage of the width (0–1000), y is in pixels. */}
+    <svg class="ai__rail" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      {lanes.map((y, i) => <path data-path={`in${i}`} d={`M100 60C200 60 200 ${y} 300 ${y}`} />)}
+      {lanes.map((y, i) => <path data-path={`out${i}`} d={`M300 ${y}C400 ${y} 400 60 500 60`} />)}
+      <path data-path="end" d="M500 60H900" />
+      <path data-path="loop" class="ai__loop" d="M500 60C500 2 300 2 300 44" />
+    </svg>
+    <span class="ai__loop-label" aria-hidden="true">{s.loopLabel}</span>
+    <div class="ai__stages" data-tabs aria-label={s.tabsLabel}>
+      {
+        s.stages.map((stage) => (
+          <a class="ai__stage" href={`#ai-${stage.id}`} id={`ai-tab-${stage.id}`} data-stage={stage.id}>
+            <span class="ai__nodes" aria-hidden="true">
+              {(stage.id === 'split' ? lanes : [60]).map(() => (
+                <span class="ai__node" />
+              ))}
+            </span>
+            <span class="ai__label">{stage.label}</span>
+          </a>
+        ))
+      }
+    </div>
+    {lanes.map(() => <span class="ai__token" data-token aria-hidden="true"><span /></span>)}
+  </div>
+
+  <div class="ai__foot">
+    <div class="ai__panels">
+      {
+        s.stages.map((stage) => (
+          <div class="ai__panel" id={`ai-${stage.id}`} data-panel>
+            <h3 class="ai__title">{stage.title}</h3>
+            <p class="ai__body">{stage.body}</p>
+          </div>
+        ))
+      }
+    </div>
+    <button type="button" class="ai__replay" data-replay>
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5V5.5H10" /></svg>
+      {s.replay}
+    </button>
+  </div>
+</section>
+
+<script>
+  const TOTAL = 5200;
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let observer: IntersectionObserver | undefined;
+  const stops = new Set<() => void>();
+
+  type Leg = [path: string, from: number, to: number, a?: number, b?: number];
+  /** Every route ends at the decision; between legs a token waits in place. */
+  const TAIL: Leg[] = [
+    ['end', 4100, 4600, 0, 0.5],
+    ['end', 4700, TOTAL, 0.5, 1],
+  ];
+  const ROUTES: Leg[][] = [
+    // Sent back by the review, fixed, and through again.
+    [['in0', 0, 900], ['out0', 1500, 2200], ['loop', 2600, 3200], ['out0', 3500, 4000], ...TAIL],
+    [['in1', 0, 900], ['out1', 1600, 2300], ...TAIL],
+    [['in2', 0, 900], ['out2', 1700, 2400], ...TAIL],
+  ];
+  /** When each stage's nodes light up, in ms. */
+  const LIT: Record<string, number[]> = {
+    define: [0],
+    split: [900],
+    review: [2200, 4000],
+    test: [4600],
+    decide: [TOTAL - 100],
+  };
+
+  function init(root: HTMLElement) {
+    const list = root.querySelector<HTMLElement>('[data-tabs]')!;
+    const tabs = [...list.querySelectorAll<HTMLElement>('[data-stage]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-panel]')];
+    const tokens = [...root.querySelectorAll<HTMLElement>('[data-token]')];
+    const path = (id: string) => root.querySelector<SVGPathElement>(`[data-path="${id}"]`)!;
+
+    list.setAttribute('role', 'tablist');
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panels[i].id);
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', tab.id);
+      panels[i].tabIndex = 0;
+    });
+    const select = (index: number) => {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].toggleAttribute('data-active', i === index);
+      });
+    };
+    select(0);
+
+    let playing: Animation[] = [];
+    const stop = () => {
+      playing.forEach((a) => a.cancel());
+      playing = [];
+      delete root.dataset.playing;
+    };
+    stops.add(stop);
+
+    const play = () => {
+      stop();
+      if (reduced()) return;
+      root.dataset.playing = '';
+      playing = tokens.map((token, i) => {
+        const frames: Keyframe[] = [];
+        for (const [id, from, to, a = 0, b = 1] of ROUTES[i]) {
+          const line = path(id);
+          const length = line.getTotalLength();
+          const steps = id === 'end' ? 1 : 14;
+          for (let n = 0; n <= steps; n++) {
+            const p = line.getPointAtLength(length * (a + ((b - a) * n) / steps));
+            frames.push({
+              offset: (from + ((to - from) * n) / steps) / TOTAL,
+              transform: `translate(${(p.x / 10).toFixed(2)}%, ${p.y.toFixed(1)}px)`,
+              opacity: 1,
+            });
+          }
+        }
+        return token.animate(frames, { duration: TOTAL });
+      });
+      const main = playing[0];
+      for (const tab of tabs)
+        for (const delay of LIT[tab.dataset.stage!])
+          for (const node of tab.querySelectorAll('.ai__node'))
+            playing.push(
+              node.animate([{ scale: 1 }, { scale: 1.45, offset: 0.35 }, { scale: 1 }], {
+                duration: 420,
+                delay,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+              }),
+            );
+      main.onfinish = stop;
+    };
+
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', (e) => {
+        e.preventDefault();
+        stop();
+        select(i);
+      });
+      tab.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const to = {
+          ArrowRight: (i + 1) % tabs.length,
+          ArrowLeft: (i - 1 + tabs.length) % tabs.length,
+          Home: 0,
+          End: tabs.length - 1,
+          ' ': i,
+        }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        stop();
+        select(to);
+        tabs[to].focus();
+      });
+    });
+    root.querySelector('[data-replay]')!.addEventListener('click', play);
+    root.dataset.ready = '';
+
+    if (reduced() || !('IntersectionObserver' in window)) return;
+    observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.intersectionRatio < 0.6) return;
+        observer?.disconnect();
+        play();
+      },
+      { threshold: 0.6 },
+    );
+    observer.observe(list);
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('[data-ai]:not([data-ready])').forEach(init);
+  });
+  document.addEventListener('astro:before-swap', () => {
+    observer?.disconnect();
+    stops.forEach((stop) => stop());
+    stops.clear();
+  });
+</script>
+
+<style>
+  .ai__head {
+    display: grid;
+    gap: var(--space-s) var(--space-l);
+  }
+
+  .ai__intro {
+    max-inline-size: 46ch;
+    font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.1875rem);
+    line-height: 1.5;
+  }
+
+  @media (min-width: 56rem) {
+    .ai__head {
+      grid-template-columns: 1fr 1fr;
+      align-items: end;
+    }
+
+    .ai__intro {
+      justify-self: end;
+    }
+  }
+
+  /* ---------- The drawing ----------
+     100px tall; the main line runs at 60px. Stages sit on five equal
+     columns, so their centres fall at 10, 30, 50, 70 and 90%. */
+  .ai__flow {
+    position: relative;
+    margin-block-start: clamp(1.5rem, 1rem + 2vw, 2.5rem);
+    margin-inline: calc(var(--gutter) * -0.25);
+  }
+
+  .ai__rail {
+    position: absolute;
+    inset: 0 0 auto;
+    inline-size: 100%;
+    block-size: 100px;
+    fill: none;
+    stroke: var(--fg);
+    stroke-width: 1.5;
+  }
+
+  .ai__rail path {
+    vector-effect: non-scaling-stroke;
+  }
+
+  .ai__loop {
+    stroke: var(--muted);
+    stroke-dasharray: 3 5;
+  }
+
+  .ai__loop-label {
+    position: absolute;
+    inset-block-start: -0.75rem;
+    inset-inline-start: 40%;
+    translate: -50% 0;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    color: var(--muted);
+  }
+
+  .ai__stages {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .ai__stage {
+    display: block;
+    color: var(--muted);
+    text-align: center;
+    text-decoration: none;
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+
+  .ai__stage:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .ai__nodes {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    block-size: 100px;
+    padding-block-start: 20px;
+  }
+
+  .ai__node {
+    inline-size: 20px;
+    block-size: 20px;
+    border: var(--stroke) solid var(--fg);
+    border-radius: 50%;
+    background: var(--bg);
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  [data-stage='split'] .ai__nodes {
+    row-gap: 4px;
+  }
+
+  [data-stage='split'] .ai__node {
+    inline-size: 12px;
+    block-size: 12px;
+  }
+
+  .ai__label {
+    display: inline-block;
+    padding-block-end: 0.375rem;
+    font-size: clamp(0.75rem, 0.6rem + 0.7vw, 1.125rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.35em;
+    transition: text-decoration-color var(--dur-fast) var(--ease-out);
+  }
+
+  .ai__stage:hover,
+  .ai__stage[aria-selected='true'] {
+    color: var(--fg);
+  }
+
+  .ai__stage[aria-selected='true'] .ai__node {
+    background: var(--fg);
+  }
+
+  .ai__stage[aria-selected='true'] .ai__label {
+    text-decoration-color: currentColor;
+  }
+
+  .ai__stage:active .ai__node {
+    scale: 0.85;
+    transition-duration: var(--dur-press);
+  }
+
+  /* A token is a full-width strip with its dot at the start, so moving it by
+     n% of itself puts the dot at n% of the drawing. */
+  .ai__token {
+    position: absolute;
+    inset: 0 0 auto;
+    block-size: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .ai__token span {
+    position: absolute;
+    inline-size: 10px;
+    block-size: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: var(--fg);
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+
+  /* ---------- Panels ---------- */
+  .ai__foot {
+    display: grid;
+    gap: var(--space-s) var(--space-l);
+    margin-block-start: var(--space-m);
+    padding-block-start: var(--space-m);
+    border-block-start: var(--hairline) solid var(--fg);
+  }
+
+  .ai__panels {
+    display: grid;
+    gap: var(--space-m);
+  }
+
+  .ai__title {
+    font-size: clamp(1.375rem, 1.15rem + 0.8vw, 1.75rem);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  .ai__body {
+    margin-block-start: var(--space-2xs);
+    max-inline-size: var(--measure-narrow);
+  }
+
+  /* With JS all panels share one cell: the tallest sets the height, so
+     changing stage never moves the page. */
+  [data-ready] .ai__panel {
+    grid-area: 1 / 1;
+    visibility: hidden;
+    opacity: 0;
+    translate: 0 6px;
+  }
+
+  [data-ready] .ai__panel[data-active] {
+    visibility: visible;
+    opacity: 1;
+    translate: 0;
+    transition:
+      opacity var(--dur-mid) var(--ease-out),
+      translate var(--dur-mid) var(--ease-out);
+  }
+
+  .ai__replay {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    justify-self: start;
+    align-self: start;
+    min-block-size: 2.75rem;
+    padding: 0.5rem 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: var(--step--1);
+    font-weight: 500;
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  [data-ready] .ai__replay {
+    display: inline-flex;
+  }
+
+  .ai__replay:hover {
+    color: var(--fg);
+  }
+
+  .ai__replay:active {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
+  }
+
+  .ai__replay svg {
+    inline-size: 1rem;
+    block-size: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-ready] .ai__replay {
+      display: none;
+    }
+  }
+
+  @media (max-width: 47.99rem) {
+    .ai__loop-label {
+      display: none;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .ai__foot {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+</style>

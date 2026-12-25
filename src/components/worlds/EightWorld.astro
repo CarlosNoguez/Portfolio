@@ -113,7 +113,7 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
         <Image src={phoneChat} alt={w.chatAlt} widths={[168, 268, 338]} sizes="(min-width: 48rem) 268px, 168px" loading={isCase ? 'eager' : 'lazy'} decoding="async" />
         <span class="eight__ground" aria-hidden="true"></span>
       </div>
-      <div class="eight__phone eight__phone--front" data-depth="-0.07">
+      <div class="eight__phone eight__phone--front" transition:name={`shot-${slug}`} data-depth="-0.07">
         <Image
           src={phoneHome}
           alt={w.homeAlt}
@@ -372,7 +372,13 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
     color: var(--eight-canvas);
     font-weight: 600;
     text-decoration: none;
-    transition: background-color var(--dur-mid) var(--ease-out);
+    transition: background-color var(--dur-mid) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  .eight-cta:active {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
   }
 
   .eight-cta:hover {

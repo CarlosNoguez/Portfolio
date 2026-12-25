@@ -1,13 +1,14 @@
 ---
 /*
  * The home page body, shared by / and /es/. Order: hero → personal projects
- * (Eight and SeBox as full-bleed worlds) → how I work → experience → stack
+ * (Eight and SeBox as full-bleed worlds) → how I build with AI → how I work → experience → stack
  * → contact.
  */
 import { getCollection } from 'astro:content';
 import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
 import Hero from './Hero.astro';
+import BuildWithAI from './BuildWithAI.astro';
 import HowIWork from './HowIWork.astro';
 import Experience from './Experience.astro';
 import Stack from './Stack.astro';
@@ -44,6 +45,7 @@ const work = (await getCollection('work', (e) => e.data.lang === lang)).sort((a,
   }
 </section>
 
+<BuildWithAI lang={lang} />
 <HowIWork lang={lang} />
 <Experience lang={lang} />
 <Stack lang={lang} />

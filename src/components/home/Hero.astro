@@ -47,6 +47,7 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
       <div class="hero__copy">
         <p class="hero__statement">{s.heroStatement}</p>
         <p class="hero__specialty">{s.heroSpecialty}</p>
+        <p class="hero__ai">{s.heroAi}</p>
       </div>
       <div class="hero__contact">
         <p class="hero__location">{s.location}</p>
@@ -189,6 +190,12 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
     color: var(--muted);
   }
 
+  .hero__ai {
+    margin-block-start: var(--space-2xs);
+    max-inline-size: var(--measure-narrow);
+    font-weight: 500;
+  }
+
   .hero__contact {
     display: flex;
     flex-wrap: wrap;
@@ -215,7 +222,13 @@ const alt = { en: 'Portrait of Carlos Noguez', es: 'Retrato de Carlos Noguez' }[
     font-weight: 600;
     letter-spacing: var(--tracking-ui);
     text-decoration: none;
-    transition: background-color var(--dur-fast) var(--ease-out);
+    transition: background-color var(--dur-fast) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  .hero__cta:active {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
   }
 
   .hero__cta svg {

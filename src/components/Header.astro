@@ -13,6 +13,7 @@ const { lang, altPath } = Astro.props;
 const strings = t(lang);
 const sections = [
   { id: 'projects', label: strings.nav.projects },
+  { id: 'ai', label: strings.nav.ai },
   { id: 'experience', label: strings.nav.experience },
   { id: 'contact', label: strings.nav.contact },
 ];
@@ -122,6 +123,14 @@ const [cvLead, cvLast] = (() => {
     font-weight: 500;
     white-space: pre;
     isolation: isolate;
+    transition:
+      color var(--dur-fast) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  .site-nav a.site-nav__cv:active {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
   }
 
   .site-nav__cv::before {

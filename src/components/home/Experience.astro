@@ -105,6 +105,50 @@ const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
   </ol>
 </section>
 
+<script>
+  /*
+   * Height animation for browsers without interpolate-size (Safari and
+   * Firefox today). A click mid-way reverses from the current height; `open`
+   * is only removed once the row has finished closing.
+   */
+  const running = new WeakMap<HTMLDetailsElement, Animation>();
+
+  function toggle(row: HTMLDetailsElement) {
+    const summary = row.querySelector('summary')!;
+    const from = row.offsetHeight;
+    const opening = !row.open || row.hasAttribute('data-closing');
+    running.get(row)?.cancel();
+    row.open = true;
+    row.toggleAttribute('data-closing', !opening);
+    const to = opening ? row.offsetHeight : summary.offsetHeight;
+    row.style.overflow = 'clip';
+    const anim = row.animate(
+      { height: [`${from}px`, `${to}px`] },
+      { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+    );
+    running.set(row, anim);
+    anim.onfinish = () => {
+      if (!opening) row.open = false;
+      row.removeAttribute('data-closing');
+      row.removeAttribute('style');
+      running.delete(row);
+      anim.cancel();
+    };
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    if (CSS.supports('interpolate-size', 'allow-keywords')) return;
+    document.querySelectorAll<HTMLDetailsElement>('.xp__row:not([data-bound])').forEach((row) => {
+      row.dataset.bound = '';
+      row.querySelector('summary')!.addEventListener('click', (e) => {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        e.preventDefault();
+        toggle(row);
+      });
+    });
+  });
+</script>
+
 <style>
   .xp__list {
     margin: clamp(2rem, 1.5rem + 2vw, 2.5rem) 0 0;
@@ -184,7 +228,13 @@ const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
     transition:
       border-color var(--dur-fast) var(--ease-out),
       background-color var(--dur-fast) var(--ease-out),
-      color var(--dur-fast) var(--ease-out);
+      color var(--dur-fast) var(--ease-out),
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  .xp__summary:active .xp__toggle {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
   }
 
   .xp__toggle::before,
@@ -203,7 +253,7 @@ const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
     rotate: 90deg;
   }
 
-  .xp__row[open] .xp__toggle::after {
+  .xp__row[open]:not([data-closing]) .xp__toggle::after {
     rotate: 0deg;
   }
 
