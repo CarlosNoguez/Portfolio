@@ -73,6 +73,12 @@ const [cvLead, cvLast] = (() => {
     transition: border-color var(--dur-fast) var(--ease-out);
   }
 
+  /* It is already on screen: focusing a control must not scroll the page to
+     clear the anchors' scroll-padding. */
+  .site-header :global(:is(a, button)) {
+    scroll-margin-block-start: calc(-1 * var(--bar-h));
+  }
+
   .site-header[data-stuck] {
     border-block-end-color: var(--rule);
   }

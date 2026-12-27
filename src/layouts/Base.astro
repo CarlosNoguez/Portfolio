@@ -145,6 +145,51 @@ const ogImageUrl = new URL(/^https?:/.test(ogImage) ? ogImage : assetPath(ogImag
       // EN / ES: name the header pill's parts only when the language changes.
       const isEs = (path: string) => /\/es\//.test(path);
       let langSwap = false;
+
+      /*
+       * EN / ES keeps the reader's place. Both versions share the same
+       * markup but not the same heights, so the place is kept as "this far
+       * into this block" (the text block under the header), not in pixels.
+       * Left out: the case index (sticky), the demos and the stacked AI panels.
+       */
+      const samePageOtherLang = (a: string, b: string) =>
+        isEs(a) !== isEs(b) && a.replace('/es/', '/') === b.replace('/es/', '/');
+      const blocks = () =>
+        [...document.querySelectorAll<HTMLElement>('main :is(h1, h2, h3, p, li, dt, dd, tr)')].filter(
+          (el) => !el.closest('nav, .demo, [data-panel]'),
+        );
+      type Place = { index: number; line: number; into: number; gap: number };
+      let place: Place | null = null;
+      const readPlace = (): Place | null => {
+        if (scrollY < 8) return null;
+        // Reading starts under the header and, on phones, the case index bar.
+        let line = document.querySelector('[data-site-header]')?.getBoundingClientRect().bottom ?? 0;
+        const index = document.querySelector('.case-index')?.getBoundingClientRect();
+        if (index && Math.abs(index.top - line) < 3) line = index.bottom;
+        let found: Place | null = null;
+        for (const [i, el] of blocks().entries()) {
+          const { top, bottom, height } = el.getBoundingClientRect();
+          if (!height || bottom <= line) continue;
+          if (top > line) return found ?? { index: i, line, into: 0, gap: top - line };
+          found = { index: i, line, into: (line - top) / height, gap: 0 }; // keep the innermost
+        }
+        return found;
+      };
+      const goToPlace = () => {
+        const el = place && blocks()[place.index];
+        if (!place || !el) return;
+        const { top, height } = el.getBoundingClientRect();
+        scrollTo({ top: scrollY + top + place.into * height - place.gap - place.line, behavior: 'instant' });
+      };
+      // After the router's own jump to the top, and again once the page's
+      // scripts have set their final heights.
+      document.addEventListener('astro:after-swap', goToPlace);
+      document.addEventListener('astro:page-load', () =>
+        queueMicrotask(() => {
+          goToPlace();
+          place = null;
+        }),
+      );
       document.addEventListener('astro:before-preparation', (e) => {
         langSwap = isEs(e.to.pathname) !== isEs(location.pathname);
         document.documentElement.toggleAttribute('data-lang-swap', langSwap);
@@ -161,6 +206,13 @@ const ogImageUrl = new URL(/^https?:/.test(ogImage) ? ogImage : assetPath(ogImag
       });
       document.addEventListener('astro:before-swap', (e) => {
         e.newDocument.documentElement.toggleAttribute('data-lang-swap', langSwap);
+        place = null;
+        if (e.navigationType !== 'traverse' && samePageOtherLang(e.from.pathname, e.to.pathname)) {
+          place = readPlace();
+          // Rows the reader opened stay open.
+          const rows = e.newDocument.querySelectorAll('details');
+          document.querySelectorAll('details').forEach((row, i) => rows[i]?.toggleAttribute('open', row.open));
+        }
         // Kept until the animation ends: the new page is captured after the swap.
         const done = () => document.documentElement.removeAttribute('data-lang-swap');
         e.viewTransition.finished.then(done, done);
