@@ -48,6 +48,33 @@ test.describe('home: hero', () => {
     for (const id of ['projects', 'experience', 'contact']) await expect(page.locator(`#${id}`)).toHaveCount(1);
   });
 
+  for (const width of [1440, 768, 375, 320]) {
+    test(`section links stay on screen and land below the bar (${width})`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of [EN, ES]) {
+        await page.goto(path);
+        for (const id of ['contact', 'experience', 'ai', 'projects']) {
+          const link = page.locator(`[data-site-header] a[href$="#${id}"]`);
+          await expect(link).toBeInViewport({ ratio: 1 });
+          await link.click();
+          await expect(page).toHaveURL(new RegExp(`#${id}$`));
+          await expect(page.locator(`#${id} h2`).first()).toBeInViewport();
+          const bar = (await page.locator('[data-site-header]').boundingBox())!;
+          const heading = (await page.locator(`#${id} h2`).first().boundingBox())!;
+          expect(heading.y, `${path} ${id}`).toBeGreaterThanOrEqual(bar.y + bar.height);
+        }
+        expect(await noHorizontalScroll(page)).toBe(true);
+      }
+    });
+  }
+
+  test('AI step text uses the full width on large screens', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(ES);
+    const width = (sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().width);
+    expect(await width('.ai__body')).toBeCloseTo(await width('.ai__foot'), 0);
+  });
+
   for (const width of [1440, 375, 320]) {
     test(`ownership nodes sit on an equal grid and labels do not overlap (${width})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

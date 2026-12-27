@@ -169,7 +169,10 @@ test.describe('case study pages', () => {
     await page.waitForTimeout(200);
     await expect(index).toBeInViewport();
     const box = await index.boundingBox();
-    expect(box!.y).toBeLessThan(10);
+    // right below the pinned row of section links
+    const header = (await page.locator('[data-site-header]').boundingBox())!;
+    expect(Math.abs(box!.y - (header.y + header.height))).toBeLessThan(3);
+    expect(box!.y).toBeLessThan(60);
     expect(box!.height).toBeLessThan(80);
     expect(await noHorizontalScroll(page)).toBe(true);
   });
@@ -300,6 +303,23 @@ test.describe('case study pages', () => {
     expect(on.weight).toBeGreaterThan(off.weight);
     expect(on.line).toContain('underline');
     expect(off.line).not.toContain('underline');
+  });
+
+  test('index: the end of an earlier scroll does not drop the clicked section', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/Portfolio/work/eight/');
+    const security = page.locator('[data-ownership="index"]').getByRole('link', { name: /^Security:/ });
+    await security.scrollIntoViewIfNeeded();
+    // the click, the late scrollend and the check share one task: no race
+    const kept = await security.evaluate((a: HTMLAnchorElement) => {
+      a.click();
+      a.getBoundingClientRect(); // layout: the smooth scroll starts here
+      dispatchEvent(new Event('scrollend'));
+      return a.getAttribute('aria-current');
+    });
+    expect(kept).toBe('location');
+    await expect(page.locator('.case-body h2').nth(6)).toBeInViewport();
+    await expect(security).toHaveAttribute('aria-current', 'location');
   });
 
   test('index: a deep link highlights its section on load', async ({ page }) => {

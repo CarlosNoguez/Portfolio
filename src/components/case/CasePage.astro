@@ -246,10 +246,10 @@ const indexLabel = { en: 'Case study sections', es: 'Secciones del case study' }
     padding-block-end: var(--space-2xl);
   }
 
-  /* Mobile: the index is a compact bar that sticks to the top. */
+  /* Mobile: the index is a compact bar that sticks below the header. */
   .case-index {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--bar-h);
     z-index: 5;
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: calc(var(--gutter) - var(--space-xs));
@@ -278,7 +278,7 @@ const indexLabel = { en: 'Case study sections', es: 'Secciones del case study' }
     /* Desktop: a sticky rail in the first three columns. */
     .case-index {
       grid-column: 1 / span 3;
-      inset-block-start: var(--space-l);
+      inset-block-start: calc(var(--bar-h) + var(--space-l));
       margin: 0;
       padding: var(--space-m) 0 0;
       border: 0;

@@ -25,27 +25,25 @@ const [cvLead, cvLast] = (() => {
 })();
 ---
 
-<header class="site-header" transition:animate="none">
+<header class="site-header" data-site-header transition:animate="none">
   <div class="container site-header__inner">
     <a class="site-header__name" href={localizedPath(lang, '/')} aria-label={strings.homeLinkLabel}>
       Carlos Noguez
     </a>
     <div class="site-header__controls">
       <nav class="site-nav" aria-label={strings.nav.label}>
-        <ul role="list">
+        <ul class="site-nav__sections" role="list">
           {
             sections.map((s) => (
-              <li class="site-nav__section">
+              <li>
                 <a href={localizedPath(lang, `/#${s.id}`)}>{s.label}</a>
               </li>
             ))
           }
-          <li>
-            <a class="site-nav__cv" href={assetPath(contact.cvFile)} type="application/pdf">
-              <span class="site-nav__cv-lead">{cvLead} </span>{cvLast}<span class="sr-only"> (PDF)</span>
-            </a>
-          </li>
         </ul>
+        <a class="site-nav__cv" href={assetPath(contact.cvFile)} type="application/pdf">
+          <span class="site-nav__cv-lead">{cvLead} </span>{cvLast}<span class="sr-only"> (PDF)</span>
+        </a>
       </nav>
       <LangSwitch lang={lang} altPath={altPath} />
       <ThemeToggle lang={lang} />
@@ -53,7 +51,32 @@ const [cvLead, cvLast] = (() => {
   </div>
 </header>
 
+<script>
+  // The hairline under the bar shows only once the page has moved.
+  const mark = () =>
+    document.querySelector('[data-site-header]')?.toggleAttribute('data-stuck', scrollY > 8);
+  addEventListener('scroll', mark, { passive: true });
+  document.addEventListener('astro:page-load', mark);
+</script>
+
 <style>
+  /* The bar stays on screen so every section is one click away. --bar-h
+     (tokens.css) is the part that stays; anchors and the case index clear it. */
+  .site-header {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--bg) 97%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-block-end: var(--hairline) solid transparent;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .site-header[data-stuck] {
+    border-block-end-color: var(--rule);
+  }
+
   /* Quiet bar: the name as a small 600-weight mark on the left; section
      links in grey, the CV as the one outlined pill, then language and theme. */
   .site-header__inner {
@@ -89,10 +112,14 @@ const [cvLead, cvLast] = (() => {
     margin-inline-end: -0.25rem;
   }
 
-  .site-nav ul {
+  .site-nav,
+  .site-nav__sections {
     display: flex;
     align-items: center;
     gap: clamp(0.25rem, 1.4vw, 1.25rem);
+  }
+
+  .site-nav__sections {
     margin: 0;
     padding: 0;
     list-style: none;
@@ -156,9 +183,25 @@ const [cvLead, cvLast] = (() => {
     border-radius: var(--radius-pill);
   }
 
+  /* Phones: the section links are a second row, and only that row stays
+     pinned; the name, CV and switches scroll away with the page. Keyboard
+     focus brings the whole header back. */
   @media (max-width: 47.99rem) {
-    .site-nav__section {
-      display: none;
+    .site-header {
+      inset-block-start: calc(-1 * var(--header-h));
+      padding-block-end: var(--bar-h);
+    }
+
+    .site-header:has(:focus-visible) {
+      inset-block-start: 0;
+    }
+
+    .site-nav__sections {
+      position: absolute;
+      inset: auto 0 0;
+      block-size: var(--bar-h);
+      justify-content: space-between;
+      padding-inline: calc(var(--gutter) - 0.375rem);
     }
   }
 

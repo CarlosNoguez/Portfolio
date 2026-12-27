@@ -367,13 +367,14 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
         }
       };
 
+      const onScreen = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return r.bottom > 0 && r.top < innerHeight;
+      };
+
       const compute = () => {
-        if (pinned && travelling) return setCurrent(pinned.a);
-        if (pinned) {
-          const r = pinned.el.getBoundingClientRect();
-          if (r.bottom > 0 && r.top < innerHeight) return setCurrent(pinned.a);
-          pinned = null;
-        }
+        if (pinned && (travelling || onScreen(pinned.el))) return setCurrent(pinned.a);
+        pinned = null;
         const line = innerHeight * LINE;
         let current: (typeof targets)[number] | undefined;
         for (const t of targets) if (t.el.getBoundingClientRect().top <= line) current = t;
@@ -394,11 +395,15 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
           pinned = targets.find((t) => t.a === a) ?? null;
           clearTimeout(travelling);
           if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.style.scrollBehavior = 'smooth';
-          travelling = window.setTimeout(arrive, 1500); // if scrollend never comes
+          travelling = window.setTimeout(arrive, 3000); // if scrollend never comes
           compute();
         }),
       );
-      const onScrollEnd = () => travelling && arrive();
+      // The end of an earlier scroll can come in after the click: it only
+      // counts as the arrival once the section is on screen.
+      const onScrollEnd = () => {
+        if (travelling && (!pinned || onScreen(pinned.el))) arrive();
+      };
       addEventListener('scrollend', onScrollEnd);
       // A real scroll gesture releases the pin.
       const release = () => {
