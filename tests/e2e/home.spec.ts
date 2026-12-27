@@ -187,7 +187,7 @@ test.describe('home: product worlds', () => {
     await expect(lock).toHaveAttribute('aria-checked', 'false');
     await expect(unlock).toHaveAttribute('tabindex', '0');
     await expect(lock).toHaveAttribute('tabindex', '-1');
-    await expect(note).toHaveText('Unlocked: whatever the program left is reviewed before the network comes back.');
+    await expect(note).toHaveText('Unlocked: what the program left is reviewed and the bad part discarded. Then the network comes back.');
     await expect(note).toHaveAttribute('aria-live', 'polite');
     const glow = () => world.locator('[data-glow]').evaluate((el) => Number(getComputedStyle(el).opacity));
     const dim = await glow();
@@ -195,8 +195,8 @@ test.describe('home: product worlds', () => {
     expect(dim).toBeGreaterThanOrEqual(0.6);
 
     // Tab lands on the checked radio; ArrowLeft moves to Lock and selects it.
-    await world.getByRole('link').first().focus();
-    await page.keyboard.press('Shift+Tab');
+    await world.getByRole('link').last().focus();
+    await page.keyboard.press('Tab');
     await expect(unlock).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(lock).toBeFocused();
@@ -204,7 +204,7 @@ test.describe('home: product worlds', () => {
     await expect(lock).toHaveAttribute('aria-checked', 'true');
     await expect(unlock).toHaveAttribute('aria-checked', 'false');
     await expect(lock).toHaveAttribute('tabindex', '0');
-    await expect(note).toHaveText('Locked: the network is cut while you test.');
+    await expect(note).toHaveText('Locked: the network is cut while you test. Whatever tries to get out bounces.');
     await expect.poll(glow).toBeGreaterThan(dim);
 
     await page.keyboard.press('ArrowRight');
@@ -219,7 +219,7 @@ test.describe('home: product worlds', () => {
     await page.goto(ES);
     const es = page.locator('[data-world="sebox"]');
     await es.getByRole('radio', { name: 'Bloquear', exact: true }).click();
-    await expect(es.locator('[data-switch-note]')).toHaveText('Bloqueado: la red queda cortada mientras probás.');
+    await expect(es.locator('[data-switch-note]')).toHaveText('Bloqueado: la red queda cortada mientras probás. Lo que intenta salir, rebota.');
     await expect(es).toContainText('Reduce el riesgo, no lo elimina.');
   });
 
@@ -374,7 +374,7 @@ test.describe('home: without JavaScript', () => {
     await expect(page.locator('[data-world="eight"] img').first()).toBeVisible();
     await expect(sebox.locator('img[alt]').last()).toBeVisible();
     await expect(sebox.locator('[role="radiogroup"]')).toBeHidden();
-    await expect(sebox.getByText('Locked: the network is cut while you test.')).toBeVisible();
+    await expect(sebox.getByText('Locked: the network is cut while you test. Whatever tries to get out bounces.')).toBeVisible();
     await expect(sebox.getByText('Unlocked: whatever the program left', { exact: false })).toBeHidden();
   });
 });

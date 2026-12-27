@@ -7,7 +7,6 @@ summary: SeBox lets you try untrusted software on a Windows PC with no VM and no
 status: available-on-request
 statusLabel: "Trial & Pro on request"
 order: 2
-ownership: [problem, product, architecture, backend, client, security, release]
 glance:
   - label: Role
     value: Owner and sole developer, from product to delivery
@@ -24,7 +23,7 @@ glance:
 facts:
   - "151 attack techniques tested"
   - "22 versions in 5 weeks"
-  - "Works on Windows Home, no VM"
+  - "Works on Windows, no VM"
 website: https://carlosnoguez.github.io/sebox-web/
 cta:
   label: "Request a trial or Pro version"
@@ -42,7 +41,7 @@ When you need to open an installer, a plugin or a macro-laden spreadsheet from a
 - **Disk freezing** rolls everything back on reboot, including what you wanted to keep.
 - **Cloud sandboxes** mean uploading the file to a third party.
 
-The challenge wasn't blocking. It was containing a program on the real PC, in user mode and on Windows Home, without breaking the rest of the desktop, and then explaining to a non-technical person what it did and what is worth keeping. All without the tool itself connecting anywhere, because a privacy tool that phones home contradicts itself.
+The challenge wasn't blocking. It was containing a program on the real PC, in user mode and on Windows, without breaking the rest of the desktop, and then explaining to a non-technical person what it did and what is worth keeping. All without the tool itself connecting anywhere, because a privacy tool that phones home contradicts itself.
 
 ## The solution
 
@@ -60,7 +59,7 @@ The design goal was that a non-technical person always knows whether they're pro
 ## What it is not
 
 - **It's not antivirus.** It doesn't decide whether something is malicious. SeBox seeing nothing doesn't prove a program is safe, and the summary always says so.
-- **It's not a virtual machine and it doesn't touch the kernel.** It runs in user mode, which is why it works on Windows Home with the real GPU.
+- **It's not a virtual machine and it doesn't touch the kernel.** It runs in user mode, which is why it works on Windows with the real GPU.
 - **It doesn't promise total safety.** The product says it plainly: "reduces the risk, doesn't remove it". I cut reassuring copy like "you can safely unlock now", because false confidence is worse than having no tool.
 - **It never deletes anything without quarantine** and never touches Windows files. The most it does to a file is move it.
 - **It doesn't connect to anything.** No telemetry, no auto-update, no account. The only connection it ever opens is an empty TCP probe to confirm the network is cut.
@@ -71,7 +70,7 @@ Those limits were a product decision: promise a few things and be able to prove 
 
 I ran the whole cycle on my own: I took a fuzzy problem ("I want to try things without risking my PC") and turned it into a finished product with clear limits, attack testing and a concrete distribution plan.
 
-- **Product.** Defined who it's for (people on Windows Home, offices, developers opening unfamiliar codebases) and who it isn't for. Wrote the six promises and designed the Free and Pro editions around one rule: protection is never paid.
+- **Product.** Defined who it's for (people on Windows, offices, developers opening unfamiliar codebases) and who it isn't for. Wrote the six promises and designed the Free and Pro editions around one rule: protection is never paid.
 - **Architecture.** Split UI, engine, watchdog service and test tooling into 8 projects, around one central trust rule: everything elevated SeBox acts on must live where the test account can't write.
 - **Engine and OS.** Built the containment on Windows APIs: software restriction policies, firewall, Job Objects, tokens and local accounts, VSS snapshots, the NTFS USN journal, ETW, Authenticode and DPAPI.
 - **Desktop.** 14 WinForms screens in Spanish and English, with light and dark themes and high-contrast support.
@@ -94,7 +93,7 @@ Every decision bought something at a price. These are the ones that mattered mos
 
 | Decision | Why | Trade-off |
 | --- | --- | --- |
-| User-mode containment, no driver or hypervisor | Works on Windows Home, uses the real GPU and needs no kernel components installed | A program with admin rights can tear it down. I documented that as a limit, and the UI points the riskiest cases to a VM |
+| User-mode containment, no driver or hypervisor | Works on Windows, uses the real GPU and needs no kernel components installed | A program with admin rights can tear it down. I documented that as a limit, and the UI points the riskiest cases to a VM |
 | Local standard test account, disabled between sessions | Separates untrusted code from your profile using Windows permissions, instead of inventing custom isolation | Isolation still shares the desktop session; stronger separation stays optional until it's measured with more programs |
 | Network comes back only after cleanup passes | Exfiltration and second-stage downloads need the network; holding it until review cuts that path | If something can't be verified, the PC stays offline until someone decides. I added panic, an emergency exit and a documented manual recovery |
 | Interpreters blocked by name and hash with SRP | Hashes catch renamed copies, and the rules also apply to elevated processes | SRP is enforced in user mode, so a hostile process can disable it for itself. I treat it as a brake, not a wall; the wall is the cut network and the test account |

@@ -124,7 +124,7 @@ const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
     row.style.overflow = 'clip';
     const anim = row.animate(
       { height: [`${from}px`, `${to}px`] },
-      { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+      { duration: 650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
     );
     running.set(row, anim);
     anim.onfinish = () => {
@@ -349,8 +349,8 @@ const present = lang === 'es' ? s.presentLabel.toLowerCase() : s.presentLabel;
       block-size: 0;
       overflow-y: clip;
       transition:
-        block-size var(--dur-mid) var(--ease-out),
-        content-visibility var(--dur-mid) allow-discrete;
+        block-size 650ms var(--ease-out),
+        content-visibility 650ms allow-discrete;
     }
 
     .xp__row[open]::details-content {

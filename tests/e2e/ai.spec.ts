@@ -4,8 +4,8 @@ const ai = (page: Page) => page.locator('section#ai');
 
 test('five stages in both languages, before How I work', async ({ page }) => {
   for (const [path, heading, labels] of [
-    [EN, 'How I build with AI', ['Spec', 'Agents', 'Review', 'Tests', 'Decision']],
-    ['/Portfolio/es/', 'Cómo construyo con IA', ['Spec', 'Agentes', 'Revisión', 'Tests', 'Decisión']],
+    [EN, 'How I build with AI', ['Spec', 'Agents', 'Review', 'Tests', 'Release']],
+    ['/Portfolio/es/', 'Cómo construyo con IA', ['Spec', 'Agentes', 'Revisión', 'Tests', 'Release']],
   ] as const) {
     await page.goto(path);
     await expect(ai(page).getByRole('heading', { level: 2 })).toHaveText(heading);
@@ -39,7 +39,7 @@ test('loops while on screen, with no replay button, and choosing a stage does no
   await expect.poll(async () => new Set(await states())).toEqual(new Set(['running Infinity']));
   await expect(ai(page).getByRole('button')).toHaveCount(0);
   await ai(page).getByRole('tab').nth(4).click();
-  await expect(ai(page).getByRole('tabpanel')).toContainText('I make the call');
+  await expect(ai(page).getByRole('tabpanel')).toContainText('It ships in small releases');
   expect(new Set(await states())).toEqual(new Set(['running Infinity']));
   await page.evaluate(() => scrollTo(0, 0));
   await expect.poll(async () => new Set(await states())).toEqual(new Set(['paused Infinity']));
@@ -68,7 +68,7 @@ test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   test('every stage is readable', async ({ page }) => {
     await page.goto(EN);
-    for (const t of ['I define what gets built', 'Each agent gets a closed brief', 'Nothing passes unreviewed', 'The tests don’t negotiate', 'I make the call'])
+    for (const t of ['I define what gets built', 'Each agent gets a closed brief', 'Nothing passes unreviewed', 'The tests don’t negotiate', 'It ships in small releases'])
       await expect(ai(page).getByText(t)).toBeVisible();
   });
 });
@@ -84,10 +84,10 @@ test('hero and stack say how AI is used', async ({ page }) => {
   await expect(page.locator('.stack__layer').nth(1).locator('dt')).toHaveText('Orquestación de agentes de IA');
 });
 
-test('the section speaks about the projects, not about this site', async ({ page }) => {
+test('the section speaks about how he works, not about one product', async ({ page }) => {
   await page.goto(EN);
-  await expect(ai(page)).toContainText('Eight and SeBox');
-  await expect(ai(page)).not.toContainText(/portfolio/i);
+  await expect(ai(page)).toContainText('how I work every day');
+  await expect(ai(page)).not.toContainText(/portfolio|eight|sebox/i);
 });
 
 test('SeBox case study: real malware is part of the testing, not pending', async ({ page }) => {

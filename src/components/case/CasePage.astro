@@ -23,7 +23,6 @@ import Glance from './Glance.astro';
 import Figure from './Figure.astro';
 import CaseDiagram from './CaseDiagram.astro';
 import ScrollTable from './ScrollTable.astro';
-import type { OwnershipStage } from '../../i18n/types';
 import { localizedPath, otherLang, t } from '../../i18n/ui';
 
 interface Props {
@@ -31,34 +30,25 @@ interface Props {
 }
 
 const { entry } = Astro.props;
-const { slug, lang, title, summary, facts, glance, seoDescription, ownership } = entry.data;
+const { slug, lang, title, summary, facts, glance, seoDescription } = entry.data;
 const strings = t(lang);
 const { Content, headings } = await render(entry);
 const World = slug === 'eight' ? EightWorld : SeboxWorld;
 
 /*
- * Ownership stage → section. The MDX bodies share one h2 order in both
- * languages: 0 Problem, 1 Solution, 2 What it is not, 3 My role,
- * 4 Architecture, 5 Key decisions, 6 Security, 7 Quality, 8 Status,
- * 9 What I learned. "Client" maps to My role, where the mobile and backoffice
- * client work is described.
+ * The section index: every h2 of the page, in page order, with a short name.
+ * The MDX bodies share one h2 order in both languages.
  */
+const SHORT = {
+  en: ['Problem', 'Solution', 'Limits', 'My role', 'Architecture', 'Decisions', 'Security', 'Quality', 'Status', 'Lessons'],
+  es: ['Problema', 'Solución', 'Límites', 'Mi rol', 'Arquitectura', 'Decisiones', 'Seguridad', 'Calidad', 'Estado', 'Aprendizajes'],
+}[lang];
+const DECISIONS = 5;
 const h2 = headings.filter((h) => h.depth === 2);
-if (h2.length !== 10) throw new Error(`${entry.id}: expected 10 h2 sections, found ${h2.length}`);
-const SECTION: Record<OwnershipStage, number> = {
-  problem: 0,
-  product: 1,
-  client: 3,
-  architecture: 4,
-  backend: 5,
-  security: 6,
-  release: 8,
-};
-const stages = Object.entries(SECTION) as [OwnershipStage, number][];
-const links = Object.fromEntries(stages.map(([stage, i]) => [stage, `#${h2[i].slug}`])) as Record<OwnershipStage, string>;
-const targets = Object.fromEntries(stages.map(([stage, i]) => [stage, h2[i].text])) as Record<OwnershipStage, string>;
+if (h2.length !== SHORT.length) throw new Error(`${entry.id}: expected ${SHORT.length} h2 sections, found ${h2.length}`);
+const sections = h2.map((h, i) => ({ label: SHORT[i], href: `#${h.slug}`, heading: h.text }));
 // The decisions table is labelled by its section heading.
-Astro.locals.caseTableLabel = h2[SECTION.backend].text;
+Astro.locals.caseTableLabel = h2[DECISIONS].text;
 
 const all = (await getCollection('work', (e) => e.data.lang === lang)).sort((a, b) => a.data.order - b.data.order);
 const next = all[(all.findIndex((e) => e.data.slug === slug) + 1) % all.length];
@@ -103,7 +93,7 @@ const indexLabel = { en: 'Case study sections', es: 'Secciones del case study' }
 
     <div class="container case-layout">
       <nav class="case-index" aria-label={indexLabel}>
-        <OwnershipLine lang={lang} mode="index" active={ownership} links={links} targets={targets} />
+        <OwnershipLine lang={lang} mode="index" sections={sections} />
       </nav>
       <div class="case-body">
         <Content components={{ ArchitectureDiagram: CaseDiagram, Figure, table: ScrollTable }} />

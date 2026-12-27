@@ -16,6 +16,7 @@ import { Image } from 'astro:assets';
 import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
 import { localizedPath, t } from '../../i18n/ui';
+import EightDemo from './EightDemo.astro';
 import phoneHome from '../../assets/product/eight-home.png';
 import phoneChat from '../../assets/product/eight-chat.png';
 
@@ -125,6 +126,7 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
         />
         <span class="eight__ground" aria-hidden="true"></span>
       </div>
+      <EightDemo lang={lang} />
     </div>
   </div>
 </section>
@@ -471,6 +473,14 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
     filter: blur(6px);
   }
 
+  /* The demo sits in front, at the foot of the back phone. */
+  .eight__stage > :global([data-eight-demo]) {
+    position: absolute;
+    z-index: 3;
+    inset-inline-start: -8%;
+    inset-block-end: 3rem;
+  }
+
   /* ---------- Case variant: a shorter hero ---------- */
   .eight--case {
     --hills-h: 20rem;
@@ -516,8 +526,13 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
       padding-block-end: 0;
     }
 
-    .eight__stage {
-      min-block-size: 40rem;
+    .eight__stage,
+    .eight--case .eight__stage {
+      min-block-size: 47rem;
+    }
+
+    .eight__stage > :global([data-eight-demo]) {
+      inset-inline-start: 0;
     }
 
     .eight__phone--back {
@@ -542,9 +557,16 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
 
     .eight__stage,
     .eight--case .eight__stage {
-      min-block-size: 36rem;
+      min-block-size: 52rem;
       margin-block-start: var(--space-l);
       margin-inline: calc(var(--gutter) * -1);
+    }
+
+    /* Under the phones, across the column. */
+    .eight__stage > :global([data-eight-demo]) {
+      inset-inline: var(--gutter);
+      inset-block-end: 2rem;
+      inline-size: auto;
     }
 
     /* The back phone sits further left so its chat bubbles clear the
@@ -566,7 +588,7 @@ const lines = tagline.match(/[^.!?]+[.!?]?/g)?.map((l) => l.trim()) ?? [tagline]
     /* The sun sits behind the phones, clear of the copy above them. */
     .eight__sun {
       inset-block-start: auto;
-      inset-block-end: 25rem;
+      inset-block-end: 41rem;
       inset-inline-end: 5%;
       inline-size: 6rem;
     }

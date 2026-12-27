@@ -1,0 +1,396 @@
+---
+/*
+ * How Eight works, in one small loop: eight minutes told in eight seconds.
+ * The clock drops a minute per second while a chat of plain lines goes back
+ * and forth. Every line is checked before it arrives; the one that would
+ * hurt never does. At 0:00 the two people meet and draw the 8 of the logo.
+ *
+ * Talk / Listen (the app's two main doors) swaps sides: "you" are always on
+ * the right, so in Talk the long lines are yours and in Listen the short
+ * ones are.
+ *
+ * The drawing is decorative; the live note says what it shows. It runs only
+ * on screen. Without JS, or under reduced motion, it rests on the finished
+ * chat.
+ */
+import type { Lang } from '../../i18n/types';
+import { t } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const w = t(Astro.props.lang).worlds.eight;
+/** who speaks, line length in %, and the second at which the line is sent. */
+const lines = [
+  { by: 'talker', size: 62, at: 1 },
+  { by: 'listener', size: 26, at: 2 },
+  { by: 'talker', size: 48, at: 4, blocked: true },
+  { by: 'talker', size: 70, at: 5 },
+  { by: 'listener', size: 32, at: 7 },
+];
+---
+
+<div class="demo" data-eight-demo data-role="talk" data-notes={JSON.stringify({ talk: w.talkNote, listen: w.listenNote })}>
+  <div class="demo__switch" role="radiogroup" aria-label={w.switchLabel}>
+    <span class="demo__knob" aria-hidden="true"></span>
+    <button type="button" role="radio" aria-checked="true" tabindex="0" data-set="talk">{w.talk}</button>
+    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-set="listen">{w.listen}</button>
+  </div>
+
+  <div class="talk" aria-hidden="true">
+    <div class="talk__top">
+      <span class="talk__person talk__person--other"></span>
+      <span class="talk__clock">
+        <svg viewBox="0 0 64 64" focusable="false">
+          <circle cx="32" cy="32" r="28" />
+          <circle class="talk__arc" cx="32" cy="32" r="28" pathLength="1" />
+        </svg>
+        <span data-time>8:00</span>
+      </span>
+      <span class="talk__person talk__person--me"></span>
+    </div>
+    <div class="talk__chat">
+      {
+        lines.map((l) => (
+          <div class="line" data-by={l.by} data-at={l.at} data-blocked={l.blocked ? '' : undefined}>
+            <span class="line__bar" style={`inline-size: ${l.size}%`} />
+            <svg class="line__mark" viewBox="0 0 16 16" focusable="false">
+              <path d={l.blocked ? 'M4 4l8 8M12 4l-8 8' : 'm3 8.5 3.25 3.25L13 4.75'} />
+            </svg>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+
+  <p class="demo__note" data-switch-note aria-live="polite">{w.talkNote}</p>
+</div>
+
+<script>
+  const MINUTES = 8;
+  const MEET = 9; // second at which the two meet
+  const LOOP = 13; // seconds per round
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cleanups = new Set<() => void>();
+
+  function init(demo: HTMLElement) {
+    const notes = JSON.parse(demo.dataset.notes ?? '{}') as Record<string, string>;
+    const note = demo.querySelector<HTMLElement>('[data-switch-note]')!;
+    const time = demo.querySelector<HTMLElement>('[data-time]')!;
+    const lines = [...demo.querySelectorAll<HTMLElement>('[data-at]')];
+    const radios = [...demo.querySelectorAll<HTMLButtonElement>('[data-set]')];
+    let timer = 0;
+    let second = 0;
+
+    const render = () => {
+      time.textContent = `${Math.max(0, MINUTES - second)}:00`;
+      demo.toggleAttribute('data-running', second > 0 && second <= MINUTES);
+      demo.toggleAttribute('data-met', second >= MEET);
+      lines.forEach((l) => {
+        l.toggleAttribute('data-sent', second >= Number(l.dataset.at));
+        l.toggleAttribute('data-checked', second > Number(l.dataset.at));
+      });
+    };
+    const stop = () => clearInterval(timer);
+    const play = () => {
+      stop();
+      if (reduced()) return;
+      demo.dataset.live = '';
+      timer = window.setInterval(() => {
+        second = (second + 1) % LOOP;
+        render();
+      }, 1000);
+    };
+    // A change of side starts the talk again from 8:00.
+    const select = (b: HTMLButtonElement, focus = false) => {
+      radios.forEach((x) => {
+        x.setAttribute('aria-checked', String(x === b));
+        x.tabIndex = x === b ? 0 : -1;
+      });
+      if (focus) b.focus();
+      if (demo.dataset.role === b.dataset.set) return;
+      demo.dataset.role = b.dataset.set;
+      note.textContent = notes[b.dataset.set!] ?? '';
+      if (reduced()) return;
+      second = 0;
+      render();
+      play();
+    };
+    radios.forEach((b, i) => {
+      b.addEventListener('click', () => select(b));
+      b.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        select(radios[(i + step + radios.length) % radios.length], true);
+      });
+    });
+
+    const seen = new IntersectionObserver(([entry]) => (entry.isIntersecting ? play() : stop()));
+    seen.observe(demo);
+    cleanups.add(() => {
+      stop();
+      seen.disconnect();
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('[data-eight-demo]:not([data-bound])').forEach((demo) => {
+      demo.dataset.bound = '';
+      init(demo);
+    });
+  });
+  document.addEventListener('astro:before-swap', () => {
+    cleanups.forEach((stop) => stop());
+    cleanups.clear();
+  });
+</script>
+
+<style>
+  .demo {
+    --sage: #4f7468;
+    --sand: #d7bfa7;
+    --clay: #a8492f;
+    display: grid;
+    gap: 1rem;
+    inline-size: min(20rem, 100%);
+    padding: 1.125rem;
+    border-radius: 24px;
+    background: rgb(255 255 255 / 0.86);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.8),
+      0 30px 60px -24px rgb(var(--eight-shadow) / 0.45);
+    backdrop-filter: blur(14px);
+    color: var(--eight-ink);
+  }
+
+  /* ---------- Talk / Listen ---------- */
+  .demo__switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: rgb(31 45 56 / 0.07);
+  }
+
+  .demo__switch button {
+    position: relative;
+    z-index: 1;
+    min-block-size: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--eight-text-2);
+    font-size: var(--step--1);
+    font-weight: 600;
+    transition:
+      color var(--dur-mid) ease,
+      scale var(--dur-mid) var(--ease-out);
+  }
+
+  .demo__switch button:active {
+    scale: 0.98;
+  }
+
+  .demo__switch button[aria-checked='true'] {
+    color: #fff;
+  }
+
+  .demo__switch button:focus-visible {
+    outline-offset: 2px;
+    border-radius: var(--radius-pill);
+  }
+
+  .demo__knob {
+    position: absolute;
+    inset-block: 4px;
+    inset-inline-start: 4px;
+    inline-size: calc(50% - 4px);
+    border-radius: var(--radius-pill);
+    background: var(--sage);
+    transition: translate 450ms var(--ease-out);
+  }
+
+  [data-role='listen'] .demo__knob {
+    translate: 100% 0;
+  }
+
+  :global(html:not(.js)) .demo__switch {
+    display: none;
+  }
+
+  /* ---------- Clock and people ---------- */
+  .talk {
+    display: grid;
+    gap: 0.875rem;
+  }
+
+  .talk__top {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding-inline: 0.25rem;
+  }
+
+  .talk__person {
+    inline-size: 26px;
+    block-size: 26px;
+    border: 2.5px solid var(--eight-ink);
+    border-radius: 50%;
+    background: var(--sand);
+    transition: transform 1100ms var(--ease-in-out);
+  }
+
+  .talk__person--me {
+    justify-self: end;
+    background: #88a99e;
+  }
+
+  /* 0:00: they meet where the clock was, one over the other: an 8. The
+     distance is half the row minus half a circle. */
+  .talk__top {
+    container-type: inline-size;
+    block-size: 4rem;
+  }
+
+  [data-met] .talk__person--other {
+    transform: translate(calc(50cqi - 13px), -11.75px);
+  }
+
+  [data-met] .talk__person--me {
+    transform: translate(calc(-50cqi + 13px), 11.75px);
+  }
+
+  .talk__clock {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 4rem;
+    block-size: 4rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: opacity 500ms var(--ease-out);
+  }
+
+  [data-met] .talk__clock {
+    opacity: 0;
+  }
+
+  .talk__clock svg {
+    position: absolute;
+    inset: 0;
+    rotate: -90deg;
+    fill: none;
+    stroke: rgb(31 45 56 / 0.12);
+    stroke-width: 3.5;
+  }
+
+  .talk__arc {
+    stroke: var(--sage);
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+
+  [data-running] .talk__arc,
+  [data-met] .talk__arc {
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 8s linear;
+  }
+
+  /* ---------- The chat, as lines ---------- */
+  .talk__chat {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    transition:
+      opacity 450ms var(--ease-out),
+      translate 450ms var(--ease-out);
+  }
+
+  .line__bar {
+    block-size: 0.75rem;
+    border-radius: 0.75rem;
+    background: var(--sand);
+    transition: background-color var(--dur-mid) linear;
+  }
+
+  .line__mark {
+    flex: none;
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    fill: none;
+    stroke: var(--sage);
+    stroke-width: 2.25;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition:
+      opacity var(--dur-mid) linear,
+      scale var(--dur-mid) var(--ease-out);
+  }
+
+  /* "You" are on the right. */
+  [data-role='talk'] [data-by='talker'],
+  [data-role='listen'] [data-by='listener'] {
+    flex-direction: row-reverse;
+  }
+
+  [data-role='talk'] [data-by='talker'] .line__bar,
+  [data-role='listen'] [data-by='listener'] .line__bar {
+    background: #a9c2b9;
+  }
+
+  .line[data-blocked] .line__bar {
+    background: var(--clay);
+    opacity: 0.35;
+  }
+
+  .line[data-blocked] .line__mark {
+    stroke: var(--clay);
+  }
+
+  /* Live: sent in grey, checked, and only then delivered in colour. */
+  [data-live] .line:not([data-sent]) {
+    opacity: 0;
+    translate: 0 8px;
+  }
+
+  [data-live] .line:not([data-checked]) .line__bar {
+    background: rgb(31 45 56 / 0.16);
+    opacity: 1;
+  }
+
+  [data-live] .line:not([data-checked]) .line__mark {
+    opacity: 0;
+    scale: 0.4;
+  }
+
+  [data-live] .line[data-blocked] .line__bar {
+    transition:
+      background-color var(--dur-mid) linear,
+      opacity 900ms var(--ease-out) 500ms,
+      scale 900ms var(--ease-out) 500ms;
+  }
+
+  [data-live] .line[data-blocked][data-checked] .line__bar {
+    opacity: 0.18;
+    scale: 0.92 0.5;
+  }
+
+  .demo__note {
+    min-block-size: 3em;
+    font-size: var(--step--1);
+    line-height: 1.5;
+    color: var(--eight-text-2);
+  }
+</style>

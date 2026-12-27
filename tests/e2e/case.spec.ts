@@ -133,10 +133,11 @@ test.describe('case study pages', () => {
     const index = page.locator('[data-ownership="index"]');
     await expect(index).toBeVisible();
     const links = index.locator('a');
-    await expect(links).toHaveCount(7);
-    // every link targets an existing h2
+    await expect(links).toHaveCount(10);
+    // every link targets an existing h2, in the order of the page
     const targets = await links.evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).hash.slice(1)));
     for (const id of targets) await expect(page.locator(`.case-body h2[id="${id}"]`)).toHaveCount(1);
+    expect(targets).toEqual(await page.locator('.case-body h2').evaluateAll((hs) => hs.map((h) => h.id)));
     // rail stays in view while scrolling (sticky)
     await page.mouse.wheel(0, 3000);
     await page.waitForTimeout(200);
@@ -144,7 +145,7 @@ test.describe('case study pages', () => {
 
     const security = index.getByRole('link', { name: /^Security:/ });
     await security.click();
-    const id = targets[5];
+    const id = targets[6];
     await expect(page).toHaveURL(new RegExp(`#${id}$`));
     await expect(page.locator(`h2[id="${id}"]`)).toBeInViewport();
     await expect(security).toHaveAttribute('aria-current', 'location');

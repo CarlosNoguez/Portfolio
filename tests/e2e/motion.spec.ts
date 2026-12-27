@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 const EN = '/Portfolio/';
 const scaleOf = (page: Page, sel: string) =>
   page.locator(sel).first().evaluate((el) => getComputedStyle(el).scale);
-const PRESSABLE = ['.hero__cta', '.site-nav__cv', '.theme-toggle', '.eight-cta', '.sebox-cta', '.sebox__switch button', '[data-copy-email]'];
+const PRESSABLE = ['.hero__cta', '.site-nav__cv', '.theme-toggle', '.eight-cta', '.sebox-cta', '.sebox .demo__switch button', '[data-copy-email]'];
 
 test.describe('press', () => {
   test.beforeEach(async ({ page }) => {
@@ -174,7 +174,7 @@ test.describe('sebox', () => {
     await expect(world(page)).toHaveAttribute('data-net', 'cut');
     await radio(page, 'Unlock').click();
     await expect(world(page)).toHaveAttribute('data-net', 'reviewing');
-    await expect(world(page)).toHaveAttribute('data-net', 'on', { timeout: 2000 });
+    await expect(world(page)).toHaveAttribute('data-net', 'on', { timeout: 4000 });
   });
 
   test('the last click wins', async ({ page }) => {
@@ -182,7 +182,7 @@ test.describe('sebox', () => {
     await radio(page, 'Lock').click();
     await radio(page, 'Unlock').click();
     await radio(page, 'Lock').click();
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(3000);
     await expect(world(page)).toHaveAttribute('data-net', 'cut');
   });
 
@@ -276,4 +276,108 @@ test.describe('dot field', () => {
     expect(await row.evaluate((e) => parseFloat(getComputedStyle(e, '::before').width))).toBeGreaterThanOrEqual(1425);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
+});
+
+test('sebox demo: locks itself once, red dots loop, unlocking discards the bad line', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(EN);
+  const world = page.locator('[data-world="sebox"]');
+  const demo = world.locator('[data-sebox-demo]');
+  await demo.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await expect(world).toHaveAttribute('data-net', 'cut', { timeout: 4000 });
+  const threat = demo.locator('.net__threat').first();
+  expect(await threat.evaluate((e) => e.getAnimations().map((a) => a.effect!.getTiming().iterations))).toEqual([Infinity]);
+  // It never gets past the padlock (x = 165 in the drawing).
+  const far = await threat.evaluate((e) => {
+    const a = e.getAnimations()[0];
+    a.pause();
+    let max = 0;
+    for (let t = 0; t <= 2200; t += 20) {
+      a.currentTime = 300 + t;
+      max = Math.max(max, parseFloat(getComputedStyle(e).translate) || 0);
+    }
+    return 44 + max + 4;
+  });
+  expect(far).toBeLessThanOrEqual(165);
+  await demo.getByRole('radio', { name: 'Unlock', exact: true }).click();
+  await expect(world).toHaveAttribute('data-net', 'on', { timeout: 4000 });
+  const scales = await demo.locator('.review__bar').evaluateAll((b) => b.map((x) => getComputedStyle(x).scale));
+  expect(scales).toEqual(['none', 'none', '0 1']);
+  await page.waitForTimeout(1500);
+  await expect(world, 'does not lock itself again').toHaveAttribute('data-net', 'on');
+});
+
+test('eight demo: a minute per second, one line is stopped, switching sides restarts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(EN);
+  const demo = page.locator('[data-eight-demo]').first();
+  const time = demo.locator('[data-time]');
+  await expect(time).toHaveText('8:00');
+  await demo.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await expect(time).toHaveText('3:00', { timeout: 8000 });
+  await expect(demo.locator('[data-blocked]')).toHaveCount(1);
+  await expect(demo.locator('[data-blocked]')).toHaveAttribute('data-checked', '');
+  await demo.getByRole('radio', { name: 'Listen' }).click();
+  await expect(time).toHaveText('8:00');
+  await expect(demo).toHaveAttribute('data-role', 'listen');
+  await expect(demo.locator('[data-switch-note]')).toContainText('You listen');
+  await page.keyboard.press('ArrowLeft');
+  await expect(demo).toHaveAttribute('data-role', 'talk');
+  await expect(demo).toHaveAttribute('data-met', '', { timeout: 12000 });
+});
+
+test('eight demo rests on the finished chat under reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(EN);
+  const demo = page.locator('[data-eight-demo]').first();
+  await demo.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1300);
+  await expect(demo.locator('[data-time]')).toHaveText('8:00');
+  expect(await demo.locator('.line').evaluateAll((l) => l.map((x) => getComputedStyle(x).opacity))).toEqual(Array(5).fill('1'));
+});
+
+test('both worlds share one guide: copy starts at the left, on the home and in the case studies', async ({ page }) => {
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    const left = async (sel: string) => (await page.locator(sel).first().boundingBox())!.x;
+    await page.goto(EN);
+    for (const part of ['brand', 'headline', 'lede', 'facts', 'actions'])
+      expect(await left(`.sebox__${part}`), `${part} ${width}`).toBeCloseTo(await left(`.eight__${part}`), 0);
+    await page.goto('/Portfolio/work/eight/');
+    const eight = await left('.case-back a');
+    await page.goto('/Portfolio/work/sebox/');
+    expect(await left('.case-back a')).toBeCloseTo(eight, 0);
+  }
+});
+
+test('case index: a click travels to the section, in page order', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const slug of ['eight', 'sebox']) {
+    await page.goto(`/Portfolio/work/${slug}/`);
+    const links = page.locator('[data-ownership="index"] a');
+    let last = -1;
+    for (let i = 0; i < 10; i++) {
+      await links.nth(i).click();
+      await expect(links.nth(i)).toHaveAttribute('aria-current', 'location');
+      await expect.poll(() => page.evaluate(() => document.documentElement.style.scrollBehavior)).toBe('');
+      const id = await links.nth(i).evaluate((a: HTMLAnchorElement) => decodeURIComponent(a.hash.slice(1)));
+      await expect(page.locator(`h2[id="${id}"]`)).toBeInViewport();
+      const y = await page.evaluate(() => scrollY);
+      expect(y, `${slug} ${id}`).toBeGreaterThan(last);
+      last = y;
+    }
+  }
+});
+
+test('demos stay inside the page on phones and tablets', async ({ page }) => {
+  for (const width of [320, 375, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['/Portfolio/es/', '/Portfolio/es/work/eight/', '/Portfolio/es/work/sebox/']) {
+      await page.goto(path);
+      for (const box of await page.locator('[data-eight-demo], [data-sebox-demo]').evaluateAll((d) => d.map((e) => e.getBoundingClientRect().toJSON()))) {
+        expect(box.left, `${path} ${width}`).toBeGreaterThanOrEqual(0);
+        expect(box.right, `${path} ${width}`).toBeLessThanOrEqual(width);
+      }
+    }
+  }
 });

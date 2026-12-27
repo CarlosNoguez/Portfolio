@@ -8,10 +8,10 @@
  *                filled. Always horizontal: on narrow containers the labels
  *                alternate below/above the rail. Drawn once on first load
  *                (the animation lives in Hero.astro).
- * mode="index" — case-study pages (Task 7): a vertical section index. Stages
- *                in `active` are the ones the project touched (filled nodes);
- *                `links` turns a stage into a link to a section id; the link
- *                whose section is on screen gets aria-current="location".
+ * mode="index" — case-study pages: the same drawing as a section index. It
+ *                lists the page's own `sections`, in page order, so moving
+ *                down the index always moves down the page. The link whose
+ *                section is on screen gets aria-current="location".
  */
 import type { Lang, OwnershipStage } from '../i18n/types';
 import { home } from '../i18n/home';
@@ -19,24 +19,22 @@ import { home } from '../i18n/home';
 interface Props {
   lang: Lang;
   mode?: 'hero' | 'index';
-  /** Stages this project touched. Defaults to all seven. */
-  active?: OwnershipStage[];
-  /** index mode: stage → href (usually '#section-id'). */
-  links?: Partial<Record<OwnershipStage, string>>;
-  /** index mode: stage → text of the destination heading (sr-only suffix on the link). */
-  targets?: Partial<Record<OwnershipStage, string>>;
+  /** index mode: the page's sections, in document order. */
+  sections?: { label: string; href: string; heading: string }[];
   class?: string;
 }
 
 const STAGES: OwnershipStage[] = ['problem', 'product', 'architecture', 'backend', 'client', 'security', 'release'];
 
-const { lang, mode = 'hero', active = STAGES, links = {}, targets = {}, class: className } = Astro.props;
+const { lang, mode = 'hero', sections = [], class: className } = Astro.props;
 const labels = home[lang].ownershipLabels;
 
 // Where each node sits along the rail (0 → 1), so a drawing animation can
 // reveal each node as the rail reaches it. The rail runs from the first
 // node's centre to the last, so the nodes are evenly spaced along it.
-const last = STAGES.length - 1;
+const items =
+  mode === 'index' ? sections : STAGES.map((stage) => ({ label: labels[stage], href: undefined, heading: undefined }));
+const last = items.length - 1;
 
 // The hero list is labelled; in index mode the page's <nav> carries the
 // one label, so the list adds none.
@@ -44,40 +42,23 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
 ---
 
 <div class:list={['own', `own--${mode}`, className]} data-ownership={mode}>
-  <ol class="own__list" aria-label={listLabel}>
+  <ol class="own__list" style={`--n: ${items.length}`} aria-label={listLabel}>
     {
-      STAGES.map((stage, i) => {
-        const on = active.includes(stage);
-        const href = mode === 'index' ? links[stage] : undefined;
-        return (
-          <li
-            class="own__stage"
-            data-stage={stage}
-            data-on={on ? '' : undefined}
-            style={`--i: ${i}; --t: ${+(i / last).toFixed(4)}`}
-          >
-            <span class="own__node" aria-hidden="true" />
-            {href ? (
-              <a class="own__label" href={href}>
-                {
-                  targets[stage] ? (
-                    <>
-                      {/* The visible stage name, plus the destination heading for
-                          screen readers (one name: "Security: Security, privacy…"). */}
-                      <span aria-hidden="true">{labels[stage]}</span>
-                      <span class="sr-only">{`${labels[stage]}: ${targets[stage]}`}</span>
-                    </>
-                  ) : (
-                    labels[stage]
-                  )
-                }
-              </a>
-            ) : (
-              <span class="own__label">{labels[stage]}</span>
-            )}
-          </li>
-        );
-      })
+      items.map((item, i) => (
+        <li class="own__stage" style={`--i: ${i}; --t: ${+(i / last).toFixed(4)}`}>
+          <span class="own__node" aria-hidden="true" />
+          {item.href ? (
+            <a class="own__label" href={item.href}>
+              {/* The short name, plus the destination heading for screen
+                  readers (one name: "Decisions: Key decisions"). */}
+              <span aria-hidden="true">{item.label}</span>
+              <span class="sr-only">{`${item.label}: ${item.heading}`}</span>
+            </a>
+          ) : (
+            <span class="own__label">{item.label}</span>
+          )}
+        </li>
+      ))
     }
   </ol>
 </div>
@@ -131,21 +112,12 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
     background: var(--bg);
   }
 
-  .own__stage[data-on] .own__node {
-    background: var(--accent);
-  }
-
   .own__label {
     font-weight: 600;
     font-size: var(--step-0);
     line-height: 1.1;
     color: var(--fg);
     white-space: nowrap;
-  }
-
-  .own__stage:not([data-on]) .own__label {
-    color: var(--muted);
-    font-weight: 500;
   }
 
   /* ---------- Hero: seven equal columns, always horizontal ----------
@@ -257,10 +229,6 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
       scale var(--dur-fast) var(--ease-out);
   }
 
-  .own--index .own__stage:not([data-on]) .own__node {
-    border-color: var(--rule);
-  }
-
   .own--index .own__label {
     font-size: var(--step--1);
     font-weight: 450;
@@ -332,7 +300,7 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
 
     .own--index .own__list::before {
       inset-block: calc(var(--space-xs) + var(--node) / 2 - var(--line) / 2) auto;
-      inset-inline: calc(100% / 14);
+      inset-inline: calc(100% / (2 * var(--n)));
       inline-size: auto;
       block-size: var(--line);
     }
@@ -384,6 +352,7 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
       if (!targets.length) return;
       const LINE = 0.35;
       let pinned: (typeof targets)[number] | null = null;
+      let travelling = 0; // timeout id while a click scrolls the page
 
       const setCurrent = (a: HTMLAnchorElement | null) => {
         if (a?.hasAttribute('aria-current')) return;
@@ -399,6 +368,7 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
       };
 
       const compute = () => {
+        if (pinned && travelling) return setCurrent(pinned.a);
         if (pinned) {
           const r = pinned.el.getBoundingClientRect();
           if (r.bottom > 0 && r.top < innerHeight) return setCurrent(pinned.a);
@@ -410,16 +380,30 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
         setCurrent(current?.a ?? null);
       };
 
+      // A click travels there instead of jumping, so the reader keeps their
+      // place. The router does the scrolling; this only makes it smooth.
+      const root = document.documentElement;
+      const arrive = () => {
+        clearTimeout(travelling);
+        travelling = 0;
+        root.style.scrollBehavior = '';
+        compute();
+      };
       links.forEach((a) =>
         a.addEventListener('click', () => {
           pinned = targets.find((t) => t.a === a) ?? null;
-          // after the browser (or the router) has scrolled
-          requestAnimationFrame(() => requestAnimationFrame(compute));
+          clearTimeout(travelling);
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.style.scrollBehavior = 'smooth';
+          travelling = window.setTimeout(arrive, 1500); // if scrollend never comes
+          compute();
         }),
       );
+      const onScrollEnd = () => travelling && arrive();
+      addEventListener('scrollend', onScrollEnd);
       // A real scroll gesture releases the pin.
       const release = () => {
         pinned = null;
+        if (travelling) arrive();
       };
       addEventListener('wheel', release, { passive: true });
       addEventListener('touchmove', release, { passive: true });
@@ -448,6 +432,9 @@ const listLabel = mode === 'hero' ? { en: 'What I own, end to end', es: 'De qué
         () => {
           io.disconnect();
           ro.disconnect();
+          clearTimeout(travelling);
+          root.style.scrollBehavior = '';
+          removeEventListener('scrollend', onScrollEnd);
           removeEventListener('wheel', release);
           removeEventListener('touchmove', release);
         },

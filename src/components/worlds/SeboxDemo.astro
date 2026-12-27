@@ -1,0 +1,554 @@
+---
+/*
+ * How SeBox works, in one small loop next to a Lock/Unlock switch.
+ *   Locked (data-net="cut"): red dots leave the PC, hit the padlock and
+ *     bounce back, again and again. Below, what the program leaves behind
+ *     waits as grey lines.
+ *   Unlock (data-net="reviewing"): each line is checked. Two stay, the red
+ *     one is discarded. Only then does the network come back ("on").
+ * State lives on the parent world ([data-world='sebox']), which also dims or
+ * lights its stage with it. If nobody touches the switch, it locks by itself
+ * once when it comes into view, so the loop explains itself.
+ *
+ * The switch is a radio group (roving tabindex, arrows move and select). The
+ * drawing is decorative: the live note says what each state means. Without
+ * JS it stays drawn as Locked, with the static note. Reduced motion shows
+ * the end state of each step.
+ */
+import type { Lang } from '../../i18n/types';
+import { t } from '../../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+
+const w = t(Astro.props.lang).worlds.sebox;
+---
+
+<div class="demo" data-sebox-demo data-notes={JSON.stringify({ locked: w.lockedNote, unlocked: w.unlockedNote })}>
+  <div class="demo__switch" role="radiogroup" aria-label={w.switchLabel}>
+    <span class="demo__knob" aria-hidden="true"></span>
+    <button type="button" role="radio" aria-checked="false" tabindex="-1" data-set="locked">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
+      {w.lock}
+    </button>
+    <button type="button" role="radio" aria-checked="true" tabindex="0" data-set="unlocked">
+      <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" /></svg>
+      {w.unlock}
+    </button>
+  </div>
+
+  <svg class="net" viewBox="0 0 352 44" aria-hidden="true" focusable="false">
+    <g><rect x="4" y="9" width="28" height="19" rx="2.5" /><path d="M12 35h12M18 28v7" /></g>
+    <path d="M44 22h117" />
+    <path class="net__out" d="M191 22h117" />
+    <circle class="net__pulse" cx="44" cy="22" r="3.5" />
+    <circle class="net__threat" cx="44" cy="22" r="4" />
+    <circle class="net__threat" cx="44" cy="22" r="4" />
+    <g class="net__lock"><path class="net__shackle" d="M169.5 20v-5a6.5 6.5 0 0 1 13 0v5" /><rect class="net__body" x="165" y="20" width="22" height="16" rx="3" /></g>
+    <g class="net__globe"><circle cx="334" cy="22" r="13" /><path d="M321 22h26M334 9c7.5 7.5 7.5 18.5 0 26c-7.5-7.5-7.5-18.5 0-26" /></g>
+  </svg>
+
+  <div class="review" aria-hidden="true">
+    {
+      (['ok', 'ok', 'bad'] as const).map((kind, i) => (
+        <div class="review__row" data-kind={kind} style={`--i: ${i}`}>
+          <span class="review__dot" />
+          <span class="review__bar"><span /></span>
+          <svg class="review__mark" viewBox="0 0 16 16" focusable="false">
+            <path pathLength="1" d={kind === 'ok' ? 'm3 8.5 3.25 3.25L13 4.75' : 'M4 4l8 8M12 4l-8 8'} />
+          </svg>
+        </div>
+      ))
+    }
+  </div>
+
+  <p class="demo__note demo__note--live" data-switch-note aria-live="polite" data-text="note">{w.unlockedNote}</p>
+  <p class="demo__note demo__note--static">{w.lockedNote}</p>
+</div>
+
+<script>
+  const REVIEW_MS = 2400; // three lines, one discard; matches the CSS below
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cleanups = new Set<() => void>();
+
+  function init(demo: HTMLElement) {
+    const world = demo.closest<HTMLElement>('[data-world="sebox"]')!;
+    const notes = JSON.parse(demo.dataset.notes ?? '{}') as Record<string, string>;
+    const note = demo.querySelector<HTMLElement>('[data-switch-note]')!;
+    const radios = [...demo.querySelectorAll<HTMLButtonElement>('[data-set]')];
+    let review = 0;
+    let intro = 0;
+
+    // The last choice always wins: any pending reconnection is dropped first.
+    const setNet = (locked: boolean) => {
+      clearTimeout(review);
+      delete world.dataset.reconnected;
+      if (locked) {
+        world.dataset.net = 'cut';
+        return;
+      }
+      const reconnect = () => {
+        world.dataset.net = 'on';
+        world.dataset.reconnected = '';
+      };
+      if (reduced()) return reconnect();
+      world.dataset.net = 'reviewing';
+      review = window.setTimeout(reconnect, REVIEW_MS);
+    };
+    const select = (b: HTMLButtonElement, focus = false) => {
+      radios.forEach((x) => {
+        x.setAttribute('aria-checked', String(x === b));
+        x.tabIndex = x === b ? 0 : -1;
+      });
+      if (focus) b.focus();
+      const state = b.dataset.set!;
+      if (world.dataset.state === state) return;
+      world.dataset.state = state;
+      note.textContent = notes[state] ?? '';
+      setNet(state === 'locked');
+    };
+    radios.forEach((b, i) => {
+      b.addEventListener('click', () => select(b));
+      b.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        select(radios[(i + step + radios.length) % radios.length], true);
+      });
+    });
+
+    // Runs its loop only on screen, and locks by itself the first time.
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        demo.toggleAttribute('data-onscreen', entry.isIntersecting);
+        clearTimeout(intro);
+        if (entry.intersectionRatio >= 0.6 && !reduced()) intro = window.setTimeout(() => !touched && select(radios[0]), 900);
+      },
+      { threshold: [0, 0.6] },
+    );
+    let touched = false;
+    const touch = () => {
+      touched = true;
+    };
+    demo.addEventListener('pointerdown', touch);
+    demo.addEventListener('focusin', touch);
+    seen.observe(demo);
+
+    cleanups.add(() => {
+      clearTimeout(review);
+      clearTimeout(intro);
+      seen.disconnect();
+    });
+  }
+
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll<HTMLElement>('[data-sebox-demo]:not([data-bound])').forEach((demo) => {
+      demo.dataset.bound = '';
+      init(demo);
+    });
+  });
+  document.addEventListener('astro:before-swap', () => {
+    cleanups.forEach((stop) => stop());
+    cleanups.clear();
+  });
+</script>
+
+<style>
+  .demo {
+    --red: #ff6b6b;
+    display: grid;
+    gap: 1.125rem;
+    inline-size: min(25rem, 100%);
+    padding: 1.25rem;
+    border-radius: 20px;
+    background: rgb(6 14 22 / 0.88);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--sebox-glow) / 0.28),
+      0 30px 60px -20px rgb(0 0 0 / 0.8);
+    backdrop-filter: blur(14px);
+  }
+
+  /* ---------- Lock / Unlock ---------- */
+  .demo__switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 4px;
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / 0.05);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+
+  .demo__switch button {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-block-size: 2.75rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--sebox-lede);
+    font: 600 var(--step--1) / 1 var(--font-sebox);
+    transition:
+      color var(--dur-mid) ease,
+      scale var(--dur-mid) var(--ease-spring);
+  }
+
+  .demo__switch button:hover {
+    color: var(--sebox-text);
+  }
+
+  .demo__switch button:active {
+    scale: var(--press);
+    transition-duration: var(--dur-press);
+  }
+
+  .demo__switch button[aria-checked='true'] {
+    color: var(--sebox-teal-ink);
+  }
+
+  .demo__switch button:focus-visible {
+    outline-offset: 2px;
+    border-radius: var(--radius-pill);
+  }
+
+  .demo__switch svg {
+    flex: none;
+    inline-size: 15px;
+    block-size: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+  }
+
+  /* Teal and glowing when Locked, pale and quiet when Unlocked. */
+  .demo__knob {
+    position: absolute;
+    inset-block: 4px;
+    inset-inline-start: 4px;
+    inline-size: calc(50% - 4px);
+    border-radius: var(--radius-pill);
+    background: var(--sebox-teal);
+    box-shadow: 0 0 24px rgb(var(--sebox-glow) / 0.6);
+    transition:
+      translate 450ms var(--ease-switch),
+      background-color 450ms var(--ease-switch),
+      box-shadow 450ms var(--ease-switch);
+  }
+
+  :global([data-world='sebox'][data-state='unlocked']) .demo__knob {
+    translate: 100% 0;
+    background: var(--sebox-text);
+    box-shadow: none;
+  }
+
+  /* ---------- PC, padlock, network ----------
+     Drawn cut (its state without JS); html.js opens it. */
+  .net {
+    inline-size: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: var(--sebox-teal);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .net__out {
+    transform-box: fill-box;
+    transform-origin: 100% 50%;
+    scale: 0.7 1;
+  }
+
+  .net__out,
+  .net__globe {
+    opacity: 0.35;
+    transition:
+      opacity 420ms var(--ease-out),
+      scale 420ms var(--ease-out);
+  }
+
+  .net__body {
+    fill: #0b2a33;
+  }
+
+  .net__shackle {
+    transform-origin: 182.5px 20px;
+    transition:
+      translate var(--dur-mid) var(--ease-spring),
+      rotate var(--dur-mid) var(--ease-spring);
+  }
+
+  .net__pulse {
+    fill: var(--sebox-teal);
+    stroke: none;
+    opacity: 0;
+  }
+
+  .net__threat {
+    fill: var(--red);
+    stroke: none;
+    opacity: 0;
+  }
+
+  :global(html.js [data-world='sebox'][data-net='on']) :is(.net__out, .net__globe) {
+    opacity: 1;
+    scale: 1 1;
+  }
+
+  :global(html.js [data-world='sebox']:not([data-net='cut'])) .net__shackle {
+    translate: 0 -3px;
+    rotate: 24deg;
+  }
+
+  :global([data-world='sebox'][data-reconnected]) .net__pulse {
+    animation: net-pulse 900ms var(--ease-in-out) 150ms both;
+  }
+
+  @keyframes net-pulse {
+    0% {
+      opacity: 0;
+      translate: 0;
+    }
+
+    15%,
+    85% {
+      opacity: 1;
+    }
+
+    100% {
+      opacity: 0;
+      translate: 264px;
+    }
+  }
+
+  /* A red dot reaches the padlock half way through its loop and bounces.
+     The second runs half a loop behind, so the padlock is hit every 1.1 s. */
+  @keyframes net-threat {
+    0% {
+      opacity: 0;
+      translate: 0 0;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+    }
+
+    10% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 1;
+      translate: 115px 0;
+      animation-timing-function: cubic-bezier(0.1, 0.6, 0.5, 1);
+    }
+
+    62% {
+      translate: 94px -13px;
+      animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
+    }
+
+    74% {
+      opacity: 0.8;
+      translate: 74px 0;
+      animation-timing-function: ease-out;
+    }
+
+    84%,
+    100% {
+      opacity: 0;
+      translate: 62px 0;
+    }
+  }
+
+  @keyframes net-hit {
+    0% {
+      translate: 2.5px 0;
+      stroke: var(--red);
+    }
+
+    25% {
+      translate: -1px 0;
+    }
+
+    45%,
+    100% {
+      translate: 0;
+      stroke: var(--sebox-teal);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.js [data-world='sebox'][data-net='cut']) [data-onscreen] .net__threat {
+      animation: net-threat 2200ms 300ms infinite;
+    }
+
+    :global(html.js [data-world='sebox'][data-net='cut']) [data-onscreen] .net__threat + .net__threat {
+      animation-delay: 1400ms;
+    }
+
+    :global(html.js [data-world='sebox'][data-net='cut']) [data-onscreen] .net__lock {
+      animation: net-hit 1100ms 1400ms infinite;
+    }
+  }
+
+  /* Reduced motion: the threat is simply shown stopped at the padlock. */
+  @media (prefers-reduced-motion: reduce) {
+    :global([data-world='sebox'][data-net='cut']) .net__threat:first-of-type,
+    :global([data-world='sebox'][data-net='cut']) .net__pulse + .net__threat {
+      opacity: 1;
+      translate: 112px 0;
+    }
+  }
+
+  /* ---------- What the program left ---------- */
+  .review {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+    border-radius: 12px;
+    background: rgb(255 255 255 / 0.035);
+  }
+
+  .review__row {
+    --mark: var(--sebox-teal);
+    --at: calc(var(--i) * 550ms);
+    display: grid;
+    grid-template-columns: auto 1fr 1.125rem;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .review__row[data-kind='bad'] {
+    --mark: var(--red);
+  }
+
+  .review__dot {
+    inline-size: 6px;
+    block-size: 6px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.3);
+  }
+
+  .review__bar {
+    block-size: 3px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.14);
+  }
+
+  .review__bar > span {
+    display: block;
+    block-size: 100%;
+    border-radius: inherit;
+    background: var(--mark);
+    transform-origin: 0 50%;
+    scale: 0 1;
+  }
+
+  .review__mark {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+    fill: none;
+    stroke: var(--mark);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+
+  /* Checked: the end state, held while the network is on. */
+  :global(html.js [data-world='sebox'][data-net='on']) .review__dot {
+    background: var(--mark);
+  }
+
+  :global(html.js [data-world='sebox'][data-net='on']) .review__bar > span {
+    scale: 1 1;
+  }
+
+  :global(html.js [data-world='sebox'][data-net='on']) .review__mark {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+
+  /* The red line is thrown out: nothing left but its mark. */
+  :global(html.js [data-world='sebox'][data-net='on']) [data-kind='bad'] .review__bar {
+    scale: 0 1;
+    transform-origin: 100% 50%;
+  }
+
+  :global(html.js [data-world='sebox'][data-net='on']) [data-kind='bad'] {
+    opacity: 0.7;
+  }
+
+  /* Reviewing: one line after another, then the discard. */
+  :global([data-world='sebox'][data-net='reviewing']) .review__bar > span {
+    animation: review-fill 380ms var(--ease-out) var(--at) both;
+  }
+
+  :global([data-world='sebox'][data-net='reviewing']) .review__dot {
+    animation: review-dot 200ms linear var(--at) both;
+  }
+
+  :global([data-world='sebox'][data-net='reviewing']) .review__mark {
+    animation: review-mark 300ms var(--ease-out) calc(var(--at) + 320ms) both;
+  }
+
+  :global([data-world='sebox'][data-net='reviewing']) [data-kind='bad'] .review__bar {
+    transform-origin: 100% 50%;
+    animation: review-discard 420ms var(--ease-in-out) 1900ms both;
+  }
+
+  @keyframes review-fill {
+    from {
+      scale: 0 1;
+    }
+
+    to {
+      scale: 1 1;
+    }
+  }
+
+  @keyframes review-dot {
+    to {
+      background: var(--mark);
+    }
+  }
+
+  @keyframes review-mark {
+    from {
+      stroke-dashoffset: 1;
+      opacity: 1;
+    }
+
+    to {
+      stroke-dashoffset: 0;
+      opacity: 1;
+    }
+  }
+
+  @keyframes review-discard {
+    to {
+      scale: 0 1;
+    }
+  }
+
+  /* ---------- Note ---------- */
+  .demo__note {
+    min-block-size: 3em;
+    font-size: var(--step--1);
+    line-height: 1.5;
+    color: var(--sebox-muted);
+  }
+
+  :global(html:not(.js)) .demo__switch,
+  :global(html:not(.js)) .demo__note--live,
+  :global(html.js) .demo__note--static {
+    display: none;
+  }
+</style>

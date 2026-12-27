@@ -2,7 +2,7 @@
 /*
  * "How I build with AI": the five stages of working with agents, drawn as a
  * rail like the ownership line. The work splits into three agents, review
- * sends one piece back, and everything ends in a decision.
+ * sends one piece back, and everything ends in a release.
  *
  * Without JS the stages are links to five visible paragraphs. The script
  * turns them into tabs (arrows, Home and End move and select) and keeps the
@@ -76,7 +76,7 @@ const lanes = [44, 60, 76];
   const stops = new Set<() => void>();
 
   type Leg = [path: string, from: number, to: number, a?: number, b?: number];
-  /** Every route ends at the decision; between legs a token waits in place. */
+  /** Every route ends at the release; between legs a token waits in place. */
   const TAIL: Leg[] = [
     ['end', 4100, 4600, 0, 0.5],
     ['end', 4700, TOTAL, 0.5, 1],
@@ -93,7 +93,7 @@ const lanes = [44, 60, 76];
     split: [900],
     review: [2200, 4000],
     test: [4600],
-    decide: [TOTAL - 100],
+    release: [TOTAL - 100],
   };
 
   function init(root: HTMLElement) {
@@ -137,7 +137,7 @@ const lanes = [44, 60, 76];
             });
           }
         }
-        // The tokens merge into the decision, and the next round starts.
+        // The tokens merge into the release, and the next round starts.
         const { transform } = frames.at(-1)!;
         frames.push({ offset: (TOTAL + 150) / CYCLE, transform, opacity: 0 }, { offset: 1, transform, opacity: 0 });
         return token.animate(frames, loop);

@@ -62,6 +62,11 @@ export const ui: Record<Lang, UIStrings> = {
           'Eight home screen, in Spanish: “¿Necesitás que alguien te escuche?” (Do you need someone to listen?) with a “Hablar ahora” (Talk now) button.',
         chatAlt:
           'Eight chat screen, in Spanish: “Hoy fue un día pesado. ¿Te puedo contar?” (Today was a rough day. Can I tell you about it?), the listener’s reply, and the countdown at 07:54.',
+        switchLabel: 'See both sides of a talk',
+        talk: 'Talk',
+        listen: 'Listen',
+        talkNote: 'You talk: eight minutes to say what’s on your mind. Each message is checked before it arrives.',
+        listenNote: 'You listen: eight minutes to be there for someone. Each message is checked before it arrives.',
       },
       sebox: {
         windowAlt:
@@ -69,8 +74,8 @@ export const ui: Record<Lang, UIStrings> = {
         switchLabel: 'Try the two SeBox states',
         lock: 'Lock',
         unlock: 'Unlock',
-        lockedNote: 'Locked: the network is cut while you test.',
-        unlockedNote: 'Unlocked: whatever the program left is reviewed before the network comes back.',
+        lockedNote: 'Locked: the network is cut while you test. Whatever tries to get out bounces.',
+        unlockedNote: 'Unlocked: what the program left is reviewed and the bad part discarded. Then the network comes back.',
         limit: 'Reduces risk, doesn’t remove it.',
       },
     },
@@ -111,6 +116,11 @@ export const ui: Record<Lang, UIStrings> = {
         homeAlt: 'Pantalla de inicio de Eight: “¿Necesitás que alguien te escuche?” con el botón Hablar ahora.',
         chatAlt:
           'Pantalla de chat de Eight: “Hoy fue un día pesado. ¿Te puedo contar?”, la respuesta de quien escucha y la cuenta regresiva en 07:54.',
+        switchLabel: 'Mirá los dos lados de una charla',
+        talk: 'Hablar',
+        listen: 'Escuchar',
+        talkNote: 'Hablás vos: ocho minutos para contar lo que te pasa. Cada mensaje se revisa antes de llegar.',
+        listenNote: 'Escuchás vos: ocho minutos para acompañar a alguien. Cada mensaje se revisa antes de llegar.',
       },
       sebox: {
         windowAlt:
@@ -118,8 +128,8 @@ export const ui: Record<Lang, UIStrings> = {
         switchLabel: 'Probá los dos estados de SeBox',
         lock: 'Bloquear',
         unlock: 'Desbloquear',
-        lockedNote: 'Bloqueado: la red queda cortada mientras probás.',
-        unlockedNote: 'Desbloqueado: lo que dejó el programa se revisa antes de que vuelva la red.',
+        lockedNote: 'Bloqueado: la red queda cortada mientras probás. Lo que intenta salir, rebota.',
+        unlockedNote: 'Desbloqueado: se revisa lo que dejó el programa y se descarta lo malo. Después vuelve la red.',
         limit: 'Reduce el riesgo, no lo elimina.',
       },
     },

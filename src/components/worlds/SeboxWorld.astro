@@ -1,21 +1,15 @@
 ---
 /*
- * SeBox as a full-bleed "world": a near-black stage with a teal glow, the
- * headline in Manrope, the real main window large with a slight perspective
- * and a teal halo, and a Lock/Unlock switch that responds. Used on the home
- * (variant "home") and at the top of the SeBox case study (variant "case":
- * shorter, heading as the page's h1).
+ * SeBox as a full-bleed "world": a near-black stage with a teal glow, laid
+ * out like Eight's: copy on the left in Manrope, and on the right the real
+ * main window, running off the edge, with the small Lock/Unlock demo over it
+ * (SeboxDemo.astro, which owns data-state and data-net on this section).
+ * Used on the home (variant "home") and at the top of the SeBox case study
+ * (variant "case": shorter, heading as the page's h1).
  *
- * The switch is a radio group (role=radiogroup, two role=radio buttons with
- * aria-checked, roving tabindex, arrow keys move and select). It starts
- * Unlocked, like the "UNLOCKED" badge in the screenshot; Lock turns the glow
- * up, Unlock dims it a little, and a polite live line says what that state
- * means. Without JS the switch is hidden and the static Locked line shows.
- *
- * The network line under the switch (PC, padlock, globe) follows data-net:
- * "cut" while Locked; Unlock goes through "reviewing" before "on", because
- * SeBox reviews what the program left before the network comes back. The
- * mouse lights the dot grid (.sebox__spot, --mx/--my) on hover devices.
+ * Locked turns the glow up and the window toward the reader; while SeBox
+ * reviews, a band of light crosses it. The mouse lights the dot grid
+ * (.sebox__spot, --mx/--my) on hover devices.
  *
  * Copy rules (content guard): never "launched/released/in production" and
  * never "users" for SeBox.
@@ -25,6 +19,7 @@ import { Image } from 'astro:assets';
 import type { Lang } from '../../i18n/types';
 import { home } from '../../i18n/home';
 import { localizedPath, t } from '../../i18n/ui';
+import SeboxDemo from './SeboxDemo.astro';
 import icon from '../../assets/product/sebox-icon.png';
 import windowEn from '../../assets/product/sebox-main-en.png';
 import windowEs from '../../assets/product/sebox-main-es.png';
@@ -44,12 +39,6 @@ const Heading = isCase ? 'h1' : 'h3';
 const titleId = isCase ? 'case-title' : `world-${slug}-title`;
 const caseHref = localizedPath(lang, `/work/${slug}/`);
 const shot = lang === 'es' ? windowEs : windowEn;
-// Facts: the part that carries the number or the claim is set heavier.
-const factParts = (f: string) => {
-  const m = f.match(/^\d[\d.,]*|Windows Home/);
-  if (!m || m.index === undefined) return { before: '', em: '', after: f };
-  return { before: f.slice(0, m.index), em: m[0], after: f.slice(m.index + m[0].length) };
-};
 ---
 
 <section
@@ -59,15 +48,14 @@ const factParts = (f: string) => {
   data-variant={variant}
   data-state="unlocked"
   data-net="on"
-  data-notes={JSON.stringify({ locked: w.lockedNote, unlocked: w.unlockedNote })}
   aria-labelledby={isCase ? undefined : titleId}
 >
   <div class="sebox__glow" data-glow aria-hidden="true"></div>
   <div class="sebox__dots" aria-hidden="true"></div>
   <div class="sebox__spot" aria-hidden="true"></div>
 
-  <div class="container">
-    <div class="sebox__head">
+  <div class="container sebox__inner">
+    <div class="sebox__text">
       {isCase && <slot name="before-title" />}
       <Heading id={titleId} class="sebox__title" transition:name={`project-${slug}`}>
         <span class="sebox__brand">
@@ -79,33 +67,47 @@ const factParts = (f: string) => {
 
       {!isCase && <p class="sebox__lede" data-text="lede">{summary}</p>}
 
-      <div class="sebox__meta">
+      <p class="sebox__meta">
         <span class="status" data-text="pill"><span class="status__dot" aria-hidden="true"></span>{statusLabel}</span>
-        <div class="sebox__switch" role="radiogroup" aria-label={w.switchLabel}>
-          <span class="sebox__knob" aria-hidden="true"></span>
-          <button type="button" role="radio" aria-checked="false" tabindex="-1" data-set="locked">
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
-            {w.lock}
-          </button>
-          <button type="button" role="radio" aria-checked="true" tabindex="0" data-set="unlocked">
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7" /></svg>
-            {w.unlock}
-          </button>
-        </div>
+      </p>
+
+      {
+        !isCase && (
+          <ul class="sebox__facts" role="list">
+            {facts.map((f) => (
+              <li data-fact data-text="fact">{f}</li>
+            ))}
+          </ul>
+        )
+      }
+
+      <div class="sebox__actions">
+        {
+          !isCase && (
+            <a class="sebox-cta" href={caseHref}>
+              {home[lang].readCaseStudy}
+              <span class="sr-only">: {title}</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
+            </a>
+          )
+        }
+        {
+          cta && (
+            <a class="sebox-cta sebox-cta--outline" href={cta.href} data-text="cta">
+              <svg class="sebox-cta__mail" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="m2.5 4.5 5.5 4 5.5-4" /></svg>
+              {cta.label}<span class="sr-only">{ui.common.emailSuffix}</span>
+            </a>
+          )
+        }
+        <a class="sebox-link" href={website} target="_blank" rel="noopener noreferrer" data-text="website">
+          {ui.common.visitWebsite}<span class="sr-only">: {title}{ui.common.opensInNewTab}</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" /></svg>
+        </a>
       </div>
-      <svg class="sebox__net" viewBox="0 0 352 44" aria-hidden="true" focusable="false">
-        <g class="net__pc"><rect x="4" y="9" width="28" height="19" rx="2.5" /><path d="M12 35h12M18 28v7" /></g>
-        <path class="net__wire net__wire--pc" d="M44 22h104" />
-        <path class="net__wire net__wire--net" d="M204 22h104" />
-        <circle class="net__pulse" cx="44" cy="22" r="3.5" />
-        <g class="net__lock"><path class="net__shackle" d="M169.5 20v-5a6.5 6.5 0 0 1 13 0v5" /><rect class="net__body" x="165" y="20" width="22" height="16" rx="3" /></g>
-        <g class="net__globe"><circle cx="334" cy="22" r="13" /><path d="M321 22h26M334 9c7.5 7.5 7.5 18.5 0 26c-7.5-7.5-7.5-18.5 0-26" /></g>
-      </svg>
-      <p class="sebox__note sebox__note--live" data-switch-note aria-live="polite" data-text="note">{w.unlockedNote}</p>
-      <p class="sebox__note sebox__note--static">{w.lockedNote}</p>
+      <p class="sebox__limit" data-text="limit">{w.limit}</p>
     </div>
 
-    <div class="sebox__window-stage">
+    <div class="sebox__stage">
       <div class="sebox__halo" data-halo aria-hidden="true"></div>
       {/* The frame carries the perspective; the halo sits outside it. */}
       <div class="sebox__window-frame" transition:name={`shot-${slug}`}>
@@ -114,114 +116,20 @@ const factParts = (f: string) => {
             src={shot}
             alt={w.windowAlt}
             widths={[640, 1000]}
-            sizes="(min-width: 68rem) 1000px, 165vw"
+            sizes="(min-width: 68.75rem) 832px, 165vw"
             loading={isCase ? 'eager' : 'lazy'}
             fetchpriority={isCase ? 'high' : 'auto'}
             decoding="async"
           />
         </div>
       </div>
-      <div class="sebox__reflection" aria-hidden="true"></div>
+      <SeboxDemo lang={lang} />
     </div>
-
-    {
-      !isCase && (
-        <ul class="sebox__facts" role="list">
-          {facts.map((f) => {
-            const { before, em, after } = factParts(f);
-            return (
-              <li data-fact data-text="fact">
-                {before}
-                {em && <strong>{em}</strong>}
-                {after}
-              </li>
-            );
-          })}
-        </ul>
-      )
-    }
-
-    <div class="sebox__actions">
-      {
-        !isCase && (
-          <a class="sebox-cta" href={caseHref}>
-            {home[lang].readCaseStudy}
-            <span class="sr-only">: {title}</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" /></svg>
-          </a>
-        )
-      }
-      {
-        cta && (
-          <a class="sebox-cta sebox-cta--outline" href={cta.href} data-text="cta">
-            <svg class="sebox-cta__mail" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" /><path d="m2.5 4.5 5.5 4 5.5-4" /></svg>
-            {cta.label}<span class="sr-only">{ui.common.emailSuffix}</span>
-          </a>
-        )
-      }
-      <a class="sebox-link" href={website} target="_blank" rel="noopener noreferrer" data-text="website">
-        {ui.common.visitWebsite}<span class="sr-only">: {title}{ui.common.opensInNewTab}</span>
-        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 3h7v7M13 3 4 12" /></svg>
-      </a>
-    </div>
-    <p class="sebox__limit" data-text="limit">{w.limit}</p>
   </div>
 </section>
 
 <script>
-  const REVIEW_MS = 900;
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cleanups = new Set<() => void>();
-
-  function initSwitch() {
-    document.querySelectorAll<HTMLElement>('[data-world="sebox"]').forEach((world) => {
-      if (world.dataset.switchBound) return;
-      world.dataset.switchBound = '';
-      const notes = JSON.parse(world.dataset.notes ?? '{}') as Record<string, string>;
-      const note = world.querySelector<HTMLElement>('[data-switch-note]')!;
-      const radios = [...world.querySelectorAll<HTMLButtonElement>('[data-set]')];
-      let review = 0;
-      cleanups.add(() => clearTimeout(review));
-      // The last choice always wins: any pending reconnection is dropped first.
-      const setNet = (locked: boolean) => {
-        clearTimeout(review);
-        delete world.dataset.reconnected;
-        if (locked) {
-          world.dataset.net = 'cut';
-          return;
-        }
-        const reconnect = () => {
-          world.dataset.net = 'on';
-          world.dataset.reconnected = '';
-        };
-        if (reduced()) return reconnect();
-        world.dataset.net = 'reviewing';
-        review = window.setTimeout(reconnect, REVIEW_MS);
-      };
-      const select = (b: HTMLButtonElement, focus = false) => {
-        radios.forEach((x) => {
-          x.setAttribute('aria-checked', String(x === b));
-          x.tabIndex = x === b ? 0 : -1;
-        });
-        if (focus) b.focus();
-        const state = b.dataset.set!;
-        if (world.dataset.state === state) return;
-        world.dataset.state = state;
-        note.textContent = notes[state] ?? '';
-        setNet(state === 'locked');
-      };
-      radios.forEach((b, i) => {
-        b.addEventListener('click', () => select(b));
-        b.addEventListener('keydown', (e) => {
-          if (e.altKey || e.ctrlKey || e.metaKey) return;
-          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
-          if (!step) return;
-          e.preventDefault();
-          select(radios[(i + step + radios.length) % radios.length], true);
-        });
-      });
-    });
-  }
 
   function initSpot() {
     if (!matchMedia('(hover: hover) and (pointer: fine)').matches) return;
@@ -247,14 +155,7 @@ const factParts = (f: string) => {
     });
   }
 
-  document.addEventListener('astro:page-load', () => {
-    initSwitch();
-    initSpot();
-  });
-  document.addEventListener('astro:before-swap', () => {
-    cleanups.forEach((stop) => stop());
-    cleanups.clear();
-  });
+  document.addEventListener('astro:page-load', initSpot);
 </script>
 
 <style>
@@ -263,15 +164,14 @@ const factParts = (f: string) => {
     overflow: clip;
     isolation: isolate;
     padding-block: var(--space-3xl) clamp(5.5rem, 4rem + 4vw, 7.5rem);
-    text-align: center;
   }
 
   /* ---------- Stage light ---------- */
   .sebox__glow {
     position: absolute;
     z-index: -1;
-    inset-inline-start: 50%;
-    inset-block-start: 44%;
+    inset-inline-start: 68%;
+    inset-block-start: 46%;
     inline-size: 1500px;
     block-size: 1100px;
     translate: -50% -50%;
@@ -287,8 +187,8 @@ const factParts = (f: string) => {
     opacity: 0.5;
     background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
     background-size: 28px 28px;
-    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000, transparent);
-    mask-image: radial-gradient(ellipse 60% 55% at 50% 45%, #000, transparent);
+    -webkit-mask-image: radial-gradient(ellipse 75% 65% at 55% 45%, #000, transparent);
+    mask-image: radial-gradient(ellipse 75% 65% at 55% 45%, #000, transparent);
     pointer-events: none;
   }
 
@@ -325,10 +225,12 @@ const factParts = (f: string) => {
     opacity: 0.6;
   }
 
-  /* ---------- Head ---------- */
-  .sebox__head {
-    max-inline-size: 65rem;
-    margin-inline: auto;
+  /* ---------- Layout: Eight's, copy left and product right ---------- */
+  .sebox__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    gap: var(--space-l);
+    align-items: center;
   }
 
   .sebox__title {
@@ -338,7 +240,7 @@ const factParts = (f: string) => {
   }
 
   .sebox__brand {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     gap: 0.75rem;
     font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.375rem);
@@ -353,9 +255,8 @@ const factParts = (f: string) => {
 
   .sebox__headline {
     display: block;
-    max-inline-size: 16ch;
-    margin: clamp(1.25rem, 1rem + 1vw, 1.75rem) auto 0;
-    font-size: clamp(2.375rem, 1.3rem + 4.4vw, 4.875rem);
+    margin-block-start: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+    font-size: clamp(2.375rem, 1.3rem + 3.4vw, 4.125rem);
     font-weight: 800;
     line-height: 1.02;
     letter-spacing: -0.04em;
@@ -363,19 +264,14 @@ const factParts = (f: string) => {
   }
 
   .sebox__lede {
-    max-inline-size: 52ch;
-    margin: var(--space-m) auto 0;
+    max-inline-size: 42ch;
+    margin-block-start: var(--space-m);
     font-size: clamp(1.0625rem, 0.95rem + 0.45vw, 1.1875rem);
     line-height: 1.55;
     color: var(--sebox-lede);
   }
 
   .sebox__meta {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    align-items: center;
-    gap: var(--space-s) 1.125rem;
     margin-block-start: var(--space-m);
   }
 
@@ -406,201 +302,24 @@ const factParts = (f: string) => {
     }
   }
 
-  /* ---------- Lock / Unlock ---------- */
-  .sebox__switch {
-    position: relative;
-    display: inline-grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 4px;
-    border-radius: var(--radius-pill);
-    background: rgb(255 255 255 / 0.05);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
-  }
-
-  .sebox__switch button {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-block-size: 2.5rem;
-    padding: 0 1.375rem;
-    border: 0;
-    border-radius: var(--radius-pill);
-    background: none;
-    color: var(--sebox-lede);
-    font: 600 var(--step--1) / 1 var(--font-sebox);
-    transition: color var(--dur-mid) ease,
-      scale var(--dur-mid) var(--ease-spring);
-  }
-
-  .sebox__switch button:active {
-    scale: var(--press);
-    transition-duration: var(--dur-press);
-  }
-
-  .sebox__switch button:hover {
-    color: var(--sebox-text);
-  }
-
-  .sebox__switch button[aria-checked='true'] {
-    color: var(--sebox-teal-ink);
-  }
-
-  .sebox__switch button:focus-visible {
-    outline-offset: 2px;
-    border-radius: var(--radius-pill);
-  }
-
-  .sebox__switch svg {
-    flex: none;
-    inline-size: 15px;
-    block-size: 15px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-  }
-
-  /* The knob sits under the pressed button: teal and glowing when Locked,
-     pale and quiet when Unlocked. */
-  .sebox__knob {
-    position: absolute;
-    inset-block: 4px;
-    inset-inline-start: 4px;
-    inline-size: calc(50% - 4px);
-    border-radius: var(--radius-pill);
-    background: var(--sebox-teal);
-    box-shadow: 0 0 24px rgb(var(--sebox-glow) / 0.6);
-    transition:
-      translate 450ms var(--ease-switch),
-      background-color 450ms var(--ease-switch),
-      box-shadow 450ms var(--ease-switch);
-  }
-
-  .sebox[data-state='unlocked'] .sebox__knob {
-    translate: 100% 0;
-    background: var(--sebox-text);
-    box-shadow: none;
-  }
-
-  /* ---------- The network line ----------
-     Drawn cut (its state without JS); html.js opens it for "on". */
-  .sebox__net {
-    inline-size: min(22rem, 100%);
-    margin: var(--space-m) auto 0;
-    overflow: visible;
-    fill: none;
-    stroke: var(--sebox-teal);
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .net__wire {
-    transform-box: fill-box;
-    scale: 0.78 1;
-    transition: scale 420ms var(--ease-out);
-  }
-
-  .net__wire--pc {
-    transform-origin: 0 50%;
-  }
-
-  .net__wire--net {
-    transform-origin: 100% 50%;
-  }
-
-  .net__wire--net,
-  .net__globe {
-    opacity: 0.35;
-    transition:
-      opacity 420ms var(--ease-out),
-      scale 420ms var(--ease-out);
-  }
-
-  .net__body {
-    fill: rgb(var(--sebox-glow) / 0.22);
-  }
-
-  .net__shackle {
-    transform-origin: 182.5px 20px;
-    transition:
-      translate var(--dur-mid) var(--ease-spring),
-      rotate var(--dur-mid) var(--ease-spring);
-  }
-
-  .net__pulse {
-    fill: var(--sebox-teal);
-    stroke: none;
-    opacity: 0;
-  }
-
-  :global(html.js) .sebox[data-net='on'] .net__wire {
-    scale: 1 1;
-  }
-
-  :global(html.js) .sebox[data-net='on'] :is(.net__wire--net, .net__globe) {
-    opacity: 1;
-  }
-
-  :global(html.js) .sebox:not([data-net='cut']) .net__shackle {
-    translate: 0 -3px;
-    rotate: 24deg;
-  }
-
-  .sebox[data-reconnected] .net__pulse {
-    animation: net-pulse 900ms var(--ease-in-out) 200ms both;
-  }
-
-  @keyframes net-pulse {
-    0% {
-      opacity: 0;
-      translate: 0;
-    }
-
-    15%,
-    85% {
-      opacity: 1;
-    }
-
-    100% {
-      opacity: 0;
-      translate: 264px;
-    }
-  }
-
-  .sebox__note {
-    min-block-size: 1.5em;
-    margin-block-start: 0.875rem;
-    font-size: var(--step--1);
-    color: var(--sebox-muted);
-  }
-
-  /* Without JS: no switch, and the static Locked line instead of the live one. */
-  :global(html:not(.js)) .sebox__switch,
-  :global(html:not(.js)) .sebox__note--live,
-  :global(html.js) .sebox__note--static {
-    display: none;
-  }
-
   /* ---------- The window ---------- */
-  .sebox__window-stage {
+  .sebox__stage {
     position: relative;
-    max-inline-size: 66.25rem;
-    margin: clamp(2.75rem, 2rem + 3vw, 4rem) auto 0;
+    display: grid;
+    min-inline-size: 0;
   }
 
   .sebox__window-frame {
     position: relative;
     z-index: 1;
+    inline-size: 52rem;
     perspective: 2200px;
   }
 
   .sebox__halo {
     position: absolute;
     z-index: 0;
-    inset: 6% 4% 0;
+    inset: 0 -20% 20% 0;
     border-radius: 40px;
     background: radial-gradient(closest-side, rgb(var(--sebox-glow) / 0.55), transparent);
     filter: blur(60px);
@@ -647,7 +366,7 @@ const factParts = (f: string) => {
   }
 
   .sebox[data-net='reviewing'] .sebox__window::before {
-    animation: sebox-sweep 900ms var(--ease-in-out) both;
+    animation: sebox-sweep 2200ms var(--ease-in-out) both;
   }
 
   @keyframes sebox-sweep {
@@ -664,66 +383,59 @@ const factParts = (f: string) => {
   }
 
   @media (hover: hover) {
-    .sebox__window-stage:hover .sebox__window {
+    .sebox__stage:hover .sebox__window {
       transform: rotateX(4deg) rotateY(-3deg) rotateZ(0.2deg);
     }
   }
 
-  .sebox__reflection {
-    block-size: 3.5rem;
-    margin-block-start: -2px;
-    background: linear-gradient(180deg, rgb(var(--sebox-glow) / 0.12), transparent);
-    filter: blur(30px);
-    scale: 0.9 1;
+  /* The demo floats over the window's lower corner. */
+  .sebox__stage > :global([data-sebox-demo]) {
+    position: relative;
+    z-index: 2;
+    margin-block-start: -9rem;
   }
 
   /* ---------- Facts and actions ---------- */
-  /* Facts with presence: large Manrope, the number or claim in heavy white,
-     the rest in the lede grey. */
+  /* Three facts on teal hairlines, one per line, as in Eight. */
   .sebox__facts {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 17.5rem));
-    justify-content: center;
-    gap: var(--space-m) clamp(2rem, 5vw, 4.5rem);
-    margin: var(--space-xs) 0 0;
+    margin: var(--space-l) 0 0;
     padding: 0;
     list-style: none;
+    max-inline-size: 30rem;
+    border-block-end: 1px solid rgb(var(--sebox-glow) / 0.25);
   }
 
   .sebox__facts li {
-    font-size: clamp(1.375rem, 1rem + 1.2vw, 1.875rem);
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding-block: 0.625rem;
+    border-block-start: 1px solid rgb(var(--sebox-glow) / 0.25);
+    font-size: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
     font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: -0.03em;
-    color: var(--sebox-lede);
-    text-wrap: balance;
-  }
-
-  .sebox__facts strong {
-    white-space: nowrap;
-    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
     color: var(--sebox-heading);
   }
 
-  /* A short teal rule over each fact, like a lit indicator. */
   .sebox__facts li::before {
     content: '';
-    display: block;
-    inline-size: 1.5rem;
-    block-size: 2px;
-    margin: 0 auto 0.875rem;
-    border-radius: 2px;
+    flex: none;
+    inline-size: 0.4375rem;
+    block-size: 0.4375rem;
+    border-radius: 50%;
     background: var(--sebox-teal);
     box-shadow: 0 0 12px rgb(var(--sebox-glow) / 0.7);
+    translate: 0 -0.15em;
   }
 
   .sebox__actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     align-items: center;
     gap: var(--space-xs) var(--space-s);
-    margin-block-start: var(--space-xl);
+    margin-block-start: var(--space-l);
   }
 
   .sebox-cta {
@@ -788,7 +500,6 @@ const factParts = (f: string) => {
     align-items: center;
     gap: 0.5rem;
     min-block-size: 2.75rem;
-    padding-inline: 0.5rem;
     color: var(--sebox-text);
     font-weight: 600;
   }
@@ -808,7 +519,7 @@ const factParts = (f: string) => {
   }
 
   .sebox__limit {
-    margin-block-start: var(--space-s);
+    margin-block-start: var(--space-m);
     font-size: var(--step--1);
     color: var(--sebox-faint);
   }
@@ -818,59 +529,47 @@ const factParts = (f: string) => {
     padding-block: var(--space-xl) var(--space-xl);
   }
 
-  .sebox--case .sebox__window-stage {
-    max-inline-size: 56rem;
+  .sebox--case .sebox__window-frame {
+    inline-size: 44rem;
   }
 
   .sebox--case .sebox__actions {
     margin-block-start: var(--space-m);
   }
 
-  /* ---------- Narrow ---------- */
+  /* ---------- Responsive ---------- */
+  @media (max-width: 68.75rem) {
+    .sebox__inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-l);
+    }
+
+    .sebox__window-frame,
+    .sebox--case .sebox__window-frame {
+      inline-size: min(52rem, 100%);
+    }
+  }
+
   @media (max-width: 47.99rem) {
     .sebox {
       padding-block: var(--space-2xl) clamp(4.5rem, 3rem + 6vw, 5.5rem);
     }
 
-    /* The window runs off the right edge, turned slightly toward the text.
-       Nothing inside the world clips it: the world's own overflow: clip
-       stops it at the viewport edge, so the halo and the window's glow stay
-       soft on every side (no inner clipping rectangle). */
-    .sebox__window-stage {
-      margin-inline-end: calc(var(--gutter) * -1);
+    /* The window runs off the right edge; only the world's own clip stops
+       it, so its glow stays soft on every side. */
+    .sebox__window-frame,
+    .sebox--case .sebox__window-frame {
+      inline-size: 150%;
     }
 
-    .sebox__window-frame {
-      padding: 1.5rem 0 0 0.375rem;
-    }
-
-    .sebox__window {
-      inline-size: 165%;
-      max-inline-size: none;
-      border-radius: 8px 0 0 8px;
+    .sebox__window,
+    .sebox__stage:hover .sebox__window {
       transform: rotateY(-6deg);
       transform-origin: 0 50%;
     }
 
-    .sebox__window-stage:hover .sebox__window {
-      transform: rotateY(-6deg);
-    }
-
-    .sebox__reflection {
-      block-size: 1.5rem;
-    }
-
-    .sebox__facts {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-m);
-    }
-
-    .sebox__switch button {
-      padding-inline: 1.125rem;
-    }
-
-    .sebox__actions {
-      flex-direction: column;
+    .sebox__stage > :global([data-sebox-demo]) {
+      margin-block-start: -5rem;
     }
   }
 </style>

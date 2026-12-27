@@ -7,7 +7,6 @@ summary: SeBox permite probar software dudoso en una PC con Windows sin VM ni dr
 status: available-on-request
 statusLabel: "Prueba y Pro a pedido"
 order: 2
-ownership: [problem, product, architecture, backend, client, security, release]
 glance:
   - label: Rol
     value: Owner y único desarrollador, del producto a la entrega
@@ -24,7 +23,7 @@ glance:
 facts:
   - "151 técnicas de ataque probadas"
   - "22 versiones en 5 semanas"
-  - "Funciona en Windows Home, sin máquina virtual"
+  - "Funciona en Windows, sin máquina virtual"
 website: https://carlosnoguez.github.io/sebox-web/
 cta:
   label: "Pedir la versión de prueba o Pro"
@@ -42,7 +41,7 @@ Para abrir un instalador, un plugin o una planilla con macros de origen dudoso n
 - **Congelar el disco** vuelve todo atrás al reiniciar, incluido lo que se quería conservar.
 - **Las sandboxes en la nube** obligan a subir el archivo a un tercero.
 
-El desafío no era bloquear. Era contener un programa en la PC real, en modo usuario y en Windows Home, sin romper el resto del escritorio, y después explicarle a una persona no técnica qué hizo y qué conviene conservar. Todo sin que la herramienta se conecte a ningún lado, porque una herramienta de privacidad que manda datos se contradice.
+El desafío no era bloquear. Era contener un programa en la PC real, en modo usuario y en Windows, sin romper el resto del escritorio, y después explicarle a una persona no técnica qué hizo y qué conviene conservar. Todo sin que la herramienta se conecte a ningún lado, porque una herramienta de privacidad que manda datos se contradice.
 
 ## La solución
 
@@ -60,7 +59,7 @@ El diseño apunta a que una persona no técnica sepa en cada momento si está pr
 ## Qué no es
 
 - **No es un antivirus.** No decide si algo es malicioso. Que SeBox no haya visto nada no prueba que algo sea seguro, y el resumen lo dice siempre.
-- **No es una máquina virtual ni usa kernel.** Corre en modo usuario, y por eso funciona en Windows Home con la GPU real.
+- **No es una máquina virtual ni usa kernel.** Corre en modo usuario, y por eso funciona en Windows con la GPU real.
 - **No promete seguridad total.** La frase del producto es "reduce el riesgo, no lo elimina". Saqué textos tranquilizadores como "puede desbloquear tranquilo", porque una falsa confianza es peor que no tener herramienta.
 - **No borra nada sin pasar por cuarentena** y nunca toca archivos de Windows. Lo más fuerte que hace con un archivo es moverlo.
 - **No se conecta a nada.** Sin telemetría, sin actualización automática y sin cuenta. La única conexión que inicia es una prueba TCP sin datos para comprobar el corte de red.
@@ -71,7 +70,7 @@ Esos límites fueron una decisión de producto: prometer pocas cosas y poder dem
 
 Hice todo el ciclo solo: tomé un problema difuso ("quiero probar cosas sin arriesgar la PC") y lo convertí en un producto terminado con límites claros, pruebas de ataque y un plan concreto de distribución.
 
-- **Producto.** Definí para quién es (personas con Windows Home, oficinas, desarrolladores que abren proyectos de código desconocidos) y para quién no. Escribí las seis promesas y diseñé las ediciones Free y Pro con una regla: la protección nunca se cobra.
+- **Producto.** Definí para quién es (personas con Windows, oficinas, desarrolladores que abren proyectos de código desconocidos) y para quién no. Escribí las seis promesas y diseñé las ediciones Free y Pro con una regla: la protección nunca se cobra.
 - **Arquitectura.** Separé interfaz, motor, servicio vigilante y herramientas de prueba en 8 proyectos, con una regla de confianza central: todo lo que SeBox elevado obedece tiene que estar donde la cuenta de prueba no puede escribir.
 - **Motor y sistema.** Implementé la contención sobre APIs de Windows: directivas de restricción de software, firewall, Job Objects, tokens y cuentas locales, instantáneas VSS, diario USN de NTFS, ETW, Authenticode y DPAPI.
 - **Escritorio.** 14 pantallas en WinForms, en español e inglés, con tema claro, tema oscuro y soporte de contraste alto.
@@ -94,7 +93,7 @@ Cada decisión ganó algo a cambio de algo. Estas son las que más pesaron.
 
 | Decisión | Por qué | Trade-off |
 | --- | --- | --- |
-| Contención en modo usuario, sin driver ni hipervisor | Funciona en Windows Home, usa la GPU real y no exige instalar componentes de kernel | Un programa con permisos de administrador puede desarmarla. Lo documenté como límite y la interfaz deriva lo más riesgoso a una VM |
+| Contención en modo usuario, sin driver ni hipervisor | Funciona en Windows, usa la GPU real y no exige instalar componentes de kernel | Un programa con permisos de administrador puede desarmarla. Lo documenté como límite y la interfaz deriva lo más riesgoso a una VM |
 | Cuenta de prueba local y estándar, deshabilitada entre sesiones | Separa lo dudoso del perfil personal con los permisos de Windows, sin inventar un aislamiento propio | El aislamiento todavía comparte la sesión de escritorio; una separación más fuerte queda opcional hasta medirla con más programas |
 | La red vuelve solo si la limpieza pasa | La exfiltración y la descarga de una segunda etapa necesitan red; retenerla hasta revisar corta ese camino | Si algo no se puede verificar, la PC queda sin red hasta que alguien decida. Agregué pánico, salida de emergencia y recuperación manual documentada |
 | Bloqueo de intérpretes por nombre y por hash con SRP | El hash atrapa copias renombradas, y las reglas aplican también a procesos elevados | SRP se aplica en modo usuario y un proceso hostil puede anularlo para sí. Lo trato como freno, no como barrera; la barrera es la red cortada y la cuenta de prueba |

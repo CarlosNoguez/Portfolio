@@ -11,7 +11,7 @@ export type OwnershipStage =
   | 'release';
 
 /** Stages of the AI workflow, in order. */
-export type AiStage = 'define' | 'split' | 'review' | 'test' | 'decide';
+export type AiStage = 'define' | 'split' | 'review' | 'test' | 'release';
 
 /** Interface strings shared by every page (header, footer, common UI). */
 export interface UIStrings {
@@ -61,6 +61,12 @@ export interface UIStrings {
     eight: {
       homeAlt: string;
       chatAlt: string;
+      /** The Talk / Listen demo. */
+      switchLabel: string;
+      talk: string;
+      listen: string;
+      talkNote: string;
+      listenNote: string;
     };
     sebox: {
       windowAlt: string;

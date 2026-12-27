@@ -27,7 +27,7 @@ export const home: Record<Lang, HomeStrings> = {
     aiBuild: {
       heading: 'How I build with AI',
       intro:
-        'I run AI agents the way I’d run a team: I define, split the work, verify and decide. This is how I built Eight and SeBox.',
+        'I run AI agents the way I’d run a team. It’s how I work every day to deliver an excellent product in little time.',
       tabsLabel: 'Stages of the process',
       loopLabel: 'Fixes',
       stages: [
@@ -35,13 +35,13 @@ export const home: Record<Lang, HomeStrings> = {
           id: 'define',
           label: 'Spec',
           title: 'I define what gets built',
-          body: 'Every project starts with the spec, the limits and the acceptance criteria. In Eight, that’s a full requirements document and more than 20 written architecture decisions.',
+          body: 'Before any code, I make clear what gets built, what doesn’t, and how we’ll know it’s done. Requirements and architecture decisions go in writing, with what each one costs.',
         },
         {
           id: 'split',
           label: 'Agents',
           title: 'Each agent gets a closed brief',
-          body: 'I split the work into bounded tasks with a clear definition of done. SeBox’s security audit, for example, was divided among agents by area.',
+          body: 'I split the work into bounded tasks, each with a clear definition of done. The ones that don’t depend on each other move in parallel, and that’s where the time is won.',
         },
         {
           id: 'review',
@@ -53,13 +53,13 @@ export const home: Record<Lang, HomeStrings> = {
           id: 'test',
           label: 'Tests',
           title: 'The tests don’t negotiate',
-          body: 'Eight runs 1,780 automated tests. In SeBox, the attack simulator I designed found five serious gaps that the unit tests had missed.',
+          body: 'Every change goes through automated tests and CI before it moves on. Then I try it in the real environment, because passing in the lab isn’t enough.',
         },
         {
-          id: 'decide',
-          label: 'Decision',
-          title: 'I make the call',
-          body: 'I approve, correct or discard. The architecture, the trade-offs and what ships are my decisions.',
+          id: 'release',
+          label: 'Release',
+          title: 'It ships in small releases',
+          body: 'The decisions were made in the spec; here I confirm the result meets them and give the OK. It ships in small steps, and what I learn from real use feeds the next spec.',
         },
       ],
     },
@@ -177,7 +177,7 @@ export const home: Record<Lang, HomeStrings> = {
     aiBuild: {
       heading: 'Cómo construyo con IA',
       intro:
-        'Orquesto agentes de IA como a un equipo: defino, reparto, verifico y decido. Así construí Eight y SeBox.',
+        'Orquesto agentes de IA como a un equipo. Así opero todos los días para entregar un producto excelente en poco tiempo.',
       tabsLabel: 'Etapas del proceso',
       loopLabel: 'Correcciones',
       stages: [
@@ -185,13 +185,13 @@ export const home: Record<Lang, HomeStrings> = {
           id: 'define',
           label: 'Spec',
           title: 'Defino qué se construye',
-          body: 'Cada proyecto arranca con la spec, los límites y los criterios de aceptación. En Eight son un documento de requisitos completo y más de 20 decisiones de arquitectura por escrito.',
+          body: 'Antes de escribir código dejo claro qué se construye, qué no y cómo vamos a saber que está terminado. Los requisitos y las decisiones de arquitectura quedan por escrito, con lo que cuesta cada una.',
         },
         {
           id: 'split',
           label: 'Agentes',
           title: 'Cada agente recibe un encargo cerrado',
-          body: 'Divido el trabajo en tareas acotadas, con un criterio claro de terminado. La auditoría de seguridad de SeBox, por ejemplo, se repartió entre agentes por área.',
+          body: 'Divido el trabajo en tareas acotadas, cada una con un criterio claro de terminado. Las que no dependen entre sí avanzan en paralelo, y ahí se gana el tiempo.',
         },
         {
           id: 'review',
@@ -203,13 +203,13 @@ export const home: Record<Lang, HomeStrings> = {
           id: 'test',
           label: 'Tests',
           title: 'Los tests no negocian',
-          body: 'Eight corre 1.780 tests automatizados. En SeBox, el atacante simulado que diseñé encontró cinco huecos graves que las pruebas unitarias no habían visto.',
+          body: 'Cada cambio pasa por tests automáticos y CI antes de avanzar. Después lo pruebo en el entorno real, porque pasar en el laboratorio no alcanza.',
         },
         {
-          id: 'decide',
-          label: 'Decisión',
-          title: 'Decido yo',
-          body: 'Apruebo, corrijo o descarto. La arquitectura, los trade-offs y lo que se entrega son decisiones mías.',
+          id: 'release',
+          label: 'Release',
+          title: 'Sale en entregas chicas',
+          body: 'Las decisiones ya se tomaron en la spec; acá confirmo que el resultado las cumple y doy el OK. Sale en pasos chicos, y lo que aprendo del uso real alimenta la próxima spec.',
         },
       ],
     },
